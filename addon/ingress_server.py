@@ -34,7 +34,7 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from socketserver import ThreadingMixIn
@@ -1059,6 +1059,7 @@ def _start_task(path: str, handler: Any, body: dict[str, Any]) -> str | None:
 # ---------------------------------------------------------------------------
 
 _DEFAULT_UPDATE_HOUR = 3
+_nightly_armed_for: date | None = None
 
 
 def _nightly_state_path() -> Path:
@@ -1069,11 +1070,14 @@ def _nightly_tick(now: datetime, previous: datetime) -> str | None:
     """Start the nightly Update when the clock has just entered ``update_hour``.
 
     Called by the loop with the time now and at its previous tick, so the
-    first tick after the add-on starts inside the hour does not count.  Runs
-    at most once per calendar day (the date is kept in /data) and goes
-    through the same task registry and lock as ``POST /api/update``.
+    first tick after the add-on starts inside the hour does not count, but
+    later ticks in the hour retry.  This keeps a Storage outage or a held
+    lock on the first minute from skipping the whole night.  Runs at most
+    once per calendar day (the date is kept in /data) and goes through the
+    same task registry and lock as ``POST /api/update``.
     Returns the task id, or ``None`` when nothing was started.
     """
+    global _nightly_armed_for
     opts = _read_options()
     raw = opts.get("update_hour")
     try:
@@ -1082,7 +1086,9 @@ def _nightly_tick(now: datetime, previous: datetime) -> str | None:
         hour = -1
     if hour not in range(24) or now.hour != hour:
         return None
-    if previous.hour == hour and previous.date() == now.date():
+    if previous.hour != hour or previous.date() != now.date():
+        _nightly_armed_for = now.date()
+    if _nightly_armed_for != now.date():
         return None
 
     state_path = _nightly_state_path()
