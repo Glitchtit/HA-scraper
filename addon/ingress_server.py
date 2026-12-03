@@ -31,6 +31,7 @@ import argparse
 import json
 import logging
 import os
+import socket
 import sys
 import threading
 from contextlib import contextmanager
@@ -1234,6 +1235,12 @@ class _Handler(BaseHTTPRequestHandler):
 class _ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     """Handle each request in a new thread so long POST ops don't block GETs."""
     daemon_threads = True
+    # Dual-stack socket: sibling add-ons resolve our hostname to IPv4 and IPv6; IPv4-only made their nginx log connection-refused
+    address_family = socket.AF_INET6
+
+    def server_bind(self) -> None:
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)  # container has bindv6only=1
+        super().server_bind()
 
 
 def _wait_for_storage(base_url: str, max_retries: int = 30, delay: float = 5.0) -> None:
@@ -1307,6 +1314,6 @@ if __name__ == "__main__":
         _wait_for_storage(storage_url)
     _start_storage_health_monitor()
     _start_nightly_update()
-    server = _ThreadingHTTPServer(("0.0.0.0", _PORT), _Handler)
+    server = _ThreadingHTTPServer(("::", _PORT), _Handler)
     print(f"Ingress server listening on port {_PORT}")
     server.serve_forever()

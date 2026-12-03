@@ -1,3 +1,6 @@
+## 2.7.5
+- The Scraper web server now also answers on its IPv6 address, so Stock, Recipes and Storage stop logging "connect() failed (111: Connection refused)" for calls to it (they were already working over IPv4)
+
 ## 2.7.4
 - The add-on starts by itself when Home Assistant starts, like the other add-ons, so the nightly Update and Stock's quick-add search keep working after a reboot. If you set "Start on boot" yourself, your choice is kept
 
