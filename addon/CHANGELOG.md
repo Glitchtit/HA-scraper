@@ -1,3 +1,6 @@
+## 2.7.4
+- The add-on starts by itself when Home Assistant starts, like the other add-ons, so the nightly Update and Stock's quick-add search keep working after a reboot. If you set "Start on boot" yourself, your choice is kept
+
 ## 2.7.3
 - The nightly Update keeps trying for the rest of `update_hour` when Storage does not answer or another Update or Discover is running at the start of the hour, instead of skipping the night. It still runs at most once a day, and starting the add-on in the middle of that hour still does not start it
 
