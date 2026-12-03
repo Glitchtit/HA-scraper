@@ -1,3 +1,6 @@
+## 2.7.3
+- The nightly Update keeps trying for the rest of `update_hour` when Storage does not answer or another Update or Discover is running at the start of the hour, instead of skipping the night. It still runs at most once a day, and starting the add-on in the middle of that hour still does not start it
+
 ## 2.7.2
 - Searching for a product by brand and name, such as "pirkka tryffelijuusto", finds it again. The whole search is sent to K-Ruoka first, and only when that finds nothing does the add-on search for the first word and filter the rest itself
 

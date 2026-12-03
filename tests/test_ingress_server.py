@@ -768,6 +768,13 @@ class TestNightlyUpdate:
     _make_handler = TestHTTPHandler._make_handler
     _wait_for_task = TestHTTPHandler._wait_for_task
 
+    @pytest.fixture(autouse=True)
+    def _reset_armed(self, ingress_mod: ModuleType) -> None:
+        """The arming date persists between tests; start each one clean."""
+        ingress_mod._nightly_armed_for = None
+        yield
+        ingress_mod._nightly_armed_for = None
+
     @pytest.fixture
     def runs(self, ingress_mod: ModuleType, world):
         calls: list = []
@@ -878,3 +885,32 @@ class TestNightlyUpdate:
 
         assert runs == []
         assert "Storage" in caplog.text
+
+    def test_retries_later_in_the_hour_when_storage_was_unreachable(self, ingress_mod, runs, monkeypatch, caplog):
+        import requests
+
+        def refuse(url, timeout=None):
+            raise requests.ConnectionError("no route")
+
+        monkeypatch.setattr(requests, "get", refuse)
+        with self._opts(ingress_mod, update_hour=3), \
+             caplog.at_level(logging.INFO, logger="ingress_server"):
+            assert self._tick(ingress_mod, "2026-11-18T02:59", "2026-11-18T03:00") is None
+        # Storage is back on the next minute.
+        monkeypatch.setattr(requests, "get", lambda url, timeout=None: mock.Mock(ok=True))
+        with self._opts(ingress_mod, update_hour=3):
+            assert self._tick(ingress_mod, "2026-11-18T03:00", "2026-11-18T03:01")
+
+        assert len(runs) == 1
+
+    def test_retries_later_in_the_hour_when_the_lock_was_held(self, ingress_mod, runs):
+        assert ingress_mod._op_lock.acquire(blocking=False)
+        try:
+            with self._opts(ingress_mod, update_hour=3):
+                assert self._tick(ingress_mod, "2026-11-18T02:59", "2026-11-18T03:00") is None
+        finally:
+            ingress_mod._op_lock.release()
+        with self._opts(ingress_mod, update_hour=3):
+            assert self._tick(ingress_mod, "2026-11-18T03:00", "2026-11-18T03:01")
+
+        assert len(runs) == 1
