@@ -26,6 +26,16 @@ class TestResolveEan:
         assert (found.name, found.ean) == ("Pirkka kevytmaito 1l", EAN)
         assert world.asked == []  # no fallback source was needed
 
+    def test_padded_ean_is_found_and_keeps_the_scanned_barcode(self, world):
+        # K-Ruoka returns EAN-8s padded to 13 digits; the parser strips them.
+        padded = "0000090493508"
+        world.kruoka.catalogue = {"K532": {padded: "Pirkka purukumi"}}
+
+        found = resolve_ean(padded, _scrapers("K532"), searxng_url=SEARXNG)
+
+        assert (found.name, found.ean) == ("Pirkka purukumi", padded)
+        assert world.asked == []
+
     def test_found_in_a_later_store(self, world):
         world.kruoka.catalogue = {"N110": {EAN: "Pirkka kevytmaito 1l"}}
 

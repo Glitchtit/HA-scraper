@@ -279,6 +279,19 @@ class TestHandleDiscover:
         assert world.storage.stock[product_id] == 1.0
         assert result["logs"]
 
+    def test_single_barcode_with_add_stock_false_is_created_not_stocked(
+        self, ingress_mod: ModuleType, world, options,
+    ) -> None:
+        # HA-stock's shopping-list scan: the product is wanted, not owned.
+        world.kruoka.catalogue = {"K532": {EAN: "Pirkka kevytmaito 1l"}}
+
+        result = ingress_mod._handle_discover({"barcode": EAN, "add_stock": False})
+
+        assert result["success"] is True
+        product_id = world.storage.barcodes[EAN]
+        assert result["product_id"] == product_id
+        assert world.storage.stock.get(product_id, 0) == 0
+
 
 # ---------------------------------------------------------------------------
 # _handle_update

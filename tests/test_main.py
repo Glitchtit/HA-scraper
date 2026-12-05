@@ -1261,6 +1261,25 @@ class TestScanWhileKrApiFails:
 # _price_from_entries
 # ---------------------------------------------------------------------------
 
+class TestLookupPrice:
+    class _Scraper:
+        store_id = "K532"
+
+        def search(self, query, max_products=None):
+            # The parser strips padding zeros from the EANs K-Ruoka returns.
+            yield Product(name="Pirkka purukumi", ean="90493508", price=1.99)
+
+    def test_padded_ean_finds_the_price(self):
+        from main import _lookup_price
+
+        assert _lookup_price([self._Scraper()], "0000090493508") == 1.99
+
+    def test_other_ean_finds_no_price(self):
+        from main import _lookup_price
+
+        assert _lookup_price([self._Scraper()], "6410405082657") is None
+
+
 class TestPriceFromEntries:
     def test_first_available_priced_entry_wins(self):
         from main import _price_from_entries

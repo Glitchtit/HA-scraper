@@ -339,7 +339,8 @@ def _handle_discover(body: dict[str, Any] | None = None) -> dict[str, Any]:
     """Run the discover pipeline.
 
     When *body* contains a ``"barcode"`` key, only that single barcode is
-    looked up (K-Ruoka / S-kaupat → Storage).  Otherwise the full barcode
+    looked up (K-Ruoka / S-kaupat → Storage); ``"add_stock": false`` skips
+    the usual +1 stock for a new product.  Otherwise the full barcode
     queue → K-Ruoka → Storage batch pipeline is executed.
     """
     opts = _read_options()
@@ -352,7 +353,9 @@ def _handle_discover(body: dict[str, Any] | None = None) -> dict[str, Any]:
 
         args = _build_args(opts)
         with _capture_logs() as logs:
-            result = _main._discover_single_barcode(args, single_barcode)
+            result = _main._discover_single_barcode(
+                args, single_barcode, add_stock=body.get("add_stock", True) is not False,
+            )
 
         # AI optimize is owned by HA-Storage now; callers (e.g. stock add-on)
         # should fire POST /api/ai/optimize themselves after this returns.

@@ -45,7 +45,13 @@ except ImportError:  # running in bare test env without homeassistant installed
         def string(value):
             return str(value)
 
-from .const import DOMAIN, CONF_STORAGE_URL, CONF_STORE_ID
+from .const import (
+    CONF_STORAGE_URL,
+    CONF_STORE_ID,
+    CONF_UPLOAD_IMAGES,
+    DEFAULT_UPLOAD_IMAGES,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -100,8 +106,14 @@ def _search_sync(store_id: str, query: str, max_products: int):
     return shape_search_results(products)
 
 
-def _add_product_sync_worker(storage_url: str, data: dict[str, Any]) -> int:
-    """Create the product in Storage the way the add-on does; return its id."""
+def _add_product_sync_worker(
+    storage_url: str, data: dict[str, Any], upload_images: bool = True
+) -> int:
+    """Create the product in Storage the way the add-on does; return its id.
+
+    With *upload_images* False the product gets no image, like the add-on's
+    ``upload_images`` option.
+    """
     from .scraperlib.scraper import Product  # noqa: PLC0415
     from .scraperlib.storage_client import (  # noqa: PLC0415
         StorageAPIError,
@@ -116,7 +128,7 @@ def _add_product_sync_worker(storage_url: str, data: dict[str, Any]) -> int:
             name=data["name"],
             ean=ean,
             description=data.get("description", "") or "",
-            image_url=data.get("image_url", "") or "",
+            image_url=(data.get("image_url", "") or "") if upload_images else "",
         ),
         ean=ean,
     )
@@ -179,6 +191,7 @@ def async_register_services(hass: HomeAssistant) -> None:
                 _add_product_sync_worker,
                 storage_url,
                 dict(call.data),
+                entry.options.get(CONF_UPLOAD_IMAGES, DEFAULT_UPLOAD_IMAGES),
             )
         except Exception as exc:  # noqa: BLE001
             _LOGGER.exception("scraper.add_product failed")
