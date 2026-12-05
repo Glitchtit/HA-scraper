@@ -1,3 +1,8 @@
+## 2.8.0
+- Scanning a new product onto the shopping list no longer also puts one in stock: Discover accepts `add_stock: false`, which Stock sends for shopping-list scans. Other callers still add one, as before
+- The `scraper.add_product` action honours the integration's "Upload product images" setting instead of always uploading the picture
+- Products whose barcode starts with zeros, such as short EAN-8 codes stored as 13 digits, get their K-Ruoka price and details again instead of none
+
 ## 2.7.5
 - The Scraper web server now also answers on its IPv6 address, so Stock, Recipes and Storage stop logging "connect() failed (111: Connection refused)" for calls to it (they were already working over IPv4)
 
