@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Optional
 
-from .scraper import KRuokaScraper, Product
+from .scraper import KRuokaScraper, Product, _normalize_ean
 from .searxng_client import SearXNGError, lookup_ean as searxng_lookup
 from .skaupat_client import SKaupatError, lookup_ean as skaupat_lookup
 
@@ -39,12 +40,15 @@ def resolve_ean(
     K-Ruoka answered is logged and counts as "not there".
     """
     unanswered: list[str] = []
+    # K-Ruoka strips padding zeros from the EANs it returns; the product
+    # keeps the barcode it was asked for, which is what Storage holds.
+    target = _normalize_ean(ean)
     for scraper in scrapers:
         failed_before = scraper.failed_requests
         try:
             for product in scraper.search(ean, max_products=10):
-                if product.ean == ean:
-                    return product
+                if product.ean == target:
+                    return replace(product, ean=ean)
         except Exception as exc:
             logger.warning(
                 "K-Ruoka store %s failed for EAN %s: %s", scraper.store_id, ean, exc

@@ -23,7 +23,7 @@ from scraper.storage_client import (
     upload_image,
     write_availability,
 )
-from scraper.scraper import KRuokaScraper, Product
+from scraper.scraper import KRuokaScraper, Product, _normalize_ean
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +64,11 @@ def _lookup_price(price_scrapers: list[KRuokaScraper], ean: str) -> float | None
     """
     if not ean:
         return None
+    target = _normalize_ean(ean)  # K-Ruoka strips padding zeros
     for scraper in price_scrapers:
         try:
             for p in scraper.search(ean, max_products=10):
-                if p.ean == ean and p.price is not None:
+                if p.ean == target and p.price is not None:
                     return p.price
         except Exception as exc:
             logger.debug(
