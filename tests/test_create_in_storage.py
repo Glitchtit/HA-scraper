@@ -150,6 +150,20 @@ class TestEveryCallerMakesTheSameWrites:
         assert product_id == 1
         assert _writes(world.storage) == WRITES
 
+    def test_integration_add_product_service_without_images(self, world, monkeypatch):
+        monkeypatch.setattr(
+            "scraper_integration.scraperlib.storage_client.StorageClient",
+            lambda base_url: world.storage,
+        )
+
+        product_id = services._add_product_sync_worker("http://storage", {
+            "name": FOUND.name, "ean": EAN,
+            "description": FOUND.description, "image_url": FOUND.image_url,
+        }, upload_images=False)
+
+        assert product_id == 1
+        assert _writes(world.storage) == WRITES[:2]
+
 
 class TestQueueDiscover:
     def _args(self):
