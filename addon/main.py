@@ -205,11 +205,13 @@ def sync_product(
 def _discover_single_barcode(
     args: argparse.Namespace,
     barcode: str,
+    add_stock: bool = True,
 ) -> dict:
     """Discover a single barcode by searching K-Ruoka / S-kaupat and syncing to Storage.
 
     The caller already knows the barcode.  It searches online stores, creates
-    the product in Storage, adds 1 unit to stock, and returns a result dict.
+    the product in Storage, adds 1 unit to stock unless *add_stock* is false
+    (HA-stock's shopping-list scan), and returns a result dict.
 
     Returns ``{"success": True, "product": {...}, "product_id": int}`` on
     success, or ``{"success": False, "error": "..."}`` on failure.
@@ -283,11 +285,12 @@ def _discover_single_barcode(
         }
 
     # Add 1 unit to stock.
-    try:
-        storage.add_stock(int(product_id), amount=1.0)
-        logger.info("Added 1 unit to Storage stock (product ID %s).", product_id)
-    except (StorageAPIError, ValueError) as exc:
-        logger.warning("Could not add stock for '%s': %s", product.name, exc)
+    if add_stock:
+        try:
+            storage.add_stock(int(product_id), amount=1.0)
+            logger.info("Added 1 unit to Storage stock (product ID %s).", product_id)
+        except (StorageAPIError, ValueError) as exc:
+            logger.warning("Could not add stock for '%s': %s", product.name, exc)
 
     logger.info("Single-barcode discover complete for EAN %s.", barcode)
     return {
