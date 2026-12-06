@@ -1,0 +1,29 @@
+name: Release integration
+
+# HACS installs a repo's latest GitHub release, not main. A version bump with no
+# release makes Home Assistant offer the older release as an "update", and
+# installing it rolls the integration back (Lists went back to 0.9.9 on 2026-12-04).
+on:
+  push:
+    branches: [main]
+    paths: ['custom_components/*/manifest.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release the manifest version if it has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v$(jq -r .version custom_components/*/manifest.json)"
+          if gh release view "$v" >/dev/null 2>&1; then
+            echo "$v is already released"
+          else
+            gh release create "$v" --target "$GITHUB_SHA" --title "$v" --generate-notes
+          fi
