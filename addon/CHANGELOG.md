@@ -1,3 +1,7 @@
+## 2.8.2
+- The web page shows why an action was refused, such as "Another operation is already running. Please wait.", instead of only "HTTP 409"
+- A long Update or Discover keeps its progress view through a short network interruption: the page gives up only after three failed status checks in a row, not the first
+
 ## 2.8.1
 - Products added with the `scraper.add_product` action get their per-store availability straight away, also when only the integration is installed. Their price is still filled in only by the add-on's nightly Update
 

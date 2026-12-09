@@ -760,13 +760,20 @@ _HTML = """\
       opts.body = JSON.stringify(body);
     }
     return fetch(path, opts).then(function (resp) {
-      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      if (!resp.ok) {
+        return resp.json().then(function (body) {
+          throw new Error(body.error || body.detail || ("HTTP " + resp.status));
+        }, function () {
+          throw new Error("HTTP " + resp.status);
+        });
+      }
       return resp.json();
     });
   }
 
   function pollTask(taskId, onProgress) {
     return new Promise(function (resolve, reject) {
+      var failures = 0;
       var iv = setInterval(function () {
         fetch("api/task/" + taskId)
           .then(function (r) {
@@ -774,6 +781,7 @@ _HTML = """\
             return r.json();
           })
           .then(function (data) {
+            failures = 0;
             if (data.status && data.status !== "running") {
               clearInterval(iv);
               resolve(data);
@@ -782,8 +790,11 @@ _HTML = """\
             }
           })
           .catch(function (err) {
-            clearInterval(iv);
-            reject(err);
+            failures++;
+            if (failures >= 3) {
+              clearInterval(iv);
+              reject(err);
+            }
           });
       }, 3000);
     });
