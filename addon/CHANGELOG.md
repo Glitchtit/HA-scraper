@@ -1,3 +1,6 @@
+## 2.8.1
+- Products added with the `scraper.add_product` action get their per-store availability straight away, also when only the integration is installed. Their price is still filled in only by the add-on's nightly Update
+
 ## 2.8.0
 - Scanning a new product onto the shopping list no longer also puts one in stock: Discover accepts `add_stock: false`, which Stock sends for shopping-list scans. Other callers still add one, as before
 - The `scraper.add_product` action honours the integration's "Upload product images" setting instead of always uploading the picture
