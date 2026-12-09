@@ -106,13 +106,33 @@ def _search_sync(store_id: str, query: str, max_products: int):
     return shape_search_results(products)
 
 
+def _store_availability(store_id: str, ean: str) -> list[dict]:
+    """Sweep the configured stores for *ean*, as the add-on does without
+    FlareSolverr (GraphQL, so no prices). Best-effort: ``[]`` on failure.
+    """
+    if not store_id or not ean:
+        return []
+    from .scraperlib.scraper import KRuokaScraper  # noqa: PLC0415
+
+    try:
+        results = KRuokaScraper(store_id=store_id).check_store_availability(ean)
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.debug("Availability sweep for %s failed: %s", ean, exc)
+        return []
+    return [{"store_id": a.store_id, "available": a.available} for a in results]
+
+
 def _add_product_sync_worker(
-    storage_url: str, data: dict[str, Any], upload_images: bool = True
+    storage_url: str,
+    data: dict[str, Any],
+    upload_images: bool = True,
+    store_id: str = "",
 ) -> int:
     """Create the product in Storage the way the add-on does; return its id.
 
     With *upload_images* False the product gets no image, like the add-on's
-    ``upload_images`` option.
+    ``upload_images`` option. With a *store_id* the product gets its
+    per-store availability.
     """
     from .scraperlib.scraper import Product  # noqa: PLC0415
     from .scraperlib.storage_client import (  # noqa: PLC0415
@@ -131,6 +151,7 @@ def _add_product_sync_worker(
             image_url=(data.get("image_url", "") or "") if upload_images else "",
         ),
         ean=ean,
+        availability=_store_availability(store_id, ean),
     )
     if product_id is None:
         raise StorageAPIError(f"Barcode {ean} already belongs to a product")
@@ -192,6 +213,7 @@ def async_register_services(hass: HomeAssistant) -> None:
                 storage_url,
                 dict(call.data),
                 entry.options.get(CONF_UPLOAD_IMAGES, DEFAULT_UPLOAD_IMAGES),
+                entry.data.get(CONF_STORE_ID, ""),
             )
         except Exception as exc:  # noqa: BLE001
             _LOGGER.exception("scraper.add_product failed")

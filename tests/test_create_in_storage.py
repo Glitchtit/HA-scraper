@@ -164,6 +164,29 @@ class TestEveryCallerMakesTheSameWrites:
         assert product_id == 1
         assert _writes(world.storage) == WRITES[:2]
 
+    def test_integration_add_product_service_with_a_store(self, world, monkeypatch):
+        # Same as the add-on's add_products without FlareSolverr: a GraphQL
+        # sweep of the configured stores, availability without a price.
+        monkeypatch.setattr(
+            "scraper_integration.scraperlib.storage_client.StorageClient",
+            lambda base_url: world.storage,
+        )
+        monkeypatch.setattr(
+            "scraper_integration.scraperlib.scraper._make_graphql_session",
+            lambda: world.kruoka,
+        )
+        world.kruoka.catalogue = {"K532": {EAN: FOUND.name}}
+
+        product_id = services._add_product_sync_worker("http://storage", {
+            "name": FOUND.name, "ean": EAN,
+            "description": FOUND.description, "image_url": FOUND.image_url,
+        }, store_id="K532")
+
+        assert product_id == 1
+        assert world.storage.availability == {
+            1: [{"store_id": "K532", "available": True}],
+        }
+
 
 class TestQueueDiscover:
     def _args(self):
