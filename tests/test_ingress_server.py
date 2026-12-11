@@ -750,6 +750,15 @@ class TestHTMLContent:
     def test_has_config_card(self, ingress_mod: ModuleType) -> None:
         assert 'id="config-card"' in ingress_mod._HTML
 
+    def test_esc_escapes_quotes_for_attribute_values(self, ingress_mod: ModuleType) -> None:
+        # esc() output goes inside src="..." and alt="..."; innerHTML alone
+        # leaves quotes as they are, so a product name could add attributes.
+        html = ingress_mod._HTML
+        start = html.index("function esc(s)")
+        body = html[start:html.index("}", start)]
+        assert """.replace(/"/g, "&quot;")""" in body
+        assert """.replace(/'/g, "&#39;")""" in body
+
     def test_has_select_all_button(self, ingress_mod: ModuleType) -> None:
         assert 'id="select-all-btn"' in ingress_mod._HTML
 
