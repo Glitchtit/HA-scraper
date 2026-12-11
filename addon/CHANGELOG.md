@@ -1,3 +1,8 @@
+## 2.8.3
+- When Storage cannot be found, Discover and Update stop straight away with "Storage could not be found - set storage_hostname or storage_url" instead of a cryptic "Invalid URL" error, and a single scan no longer queries K-Ruoka first
+- Storage errors in the log no longer repeat their "Failed to fetch …" prefix
+- The web page escapes quotes in product names and other product data, so that text from a shop can no longer add attributes to the page
+
 ## 2.8.2
 - The web page shows why an action was refused, such as "Another operation is already running. Please wait.", instead of only "HTTP 409"
 - A long Update or Discover keeps its progress view through a short network interruption: the page gives up only after three failed status checks in a row, not the first

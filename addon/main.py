@@ -337,7 +337,7 @@ def _discover_products(args: argparse.Namespace) -> tuple[int, list[int]]:
     try:
         pending = storage.get_barcode_queue(status="pending")
     except StorageAPIError as exc:
-        logger.error("Failed to fetch barcode queue: %s", exc)
+        logger.error("%s", exc)
         return 1, []
 
     if not pending:
@@ -547,13 +547,13 @@ def _update_products(args: argparse.Namespace) -> int:
     try:
         products = storage.get_all_products()
     except StorageAPIError as exc:
-        logger.error("Failed to fetch products from Storage: %s", exc)
+        logger.error("%s", exc)
         return 1
 
     try:
         barcodes = storage.get_all_barcodes()
     except StorageAPIError as exc:
-        logger.error("Failed to fetch barcodes from Storage: %s", exc)
+        logger.error("%s", exc)
         return 1
 
     # Build product_id → list of EANs mapping.  Storage folds a multi-pack
