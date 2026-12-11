@@ -44,6 +44,9 @@ from typing import Any, Generator
 _PORT = 8099
 _OPTIONS_PATH = "/data/options.json"
 
+# Returned by Discover/Update when the Storage add-on cannot be found.
+_NO_STORAGE_ERROR = "Storage could not be found - set storage_hostname or storage_url"
+
 # Ensure the app directory is importable (main.py + scraper package).
 _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if _APP_DIR not in sys.path:
@@ -344,6 +347,8 @@ def _handle_discover(body: dict[str, Any] | None = None) -> dict[str, Any]:
     queue → K-Ruoka → Storage batch pipeline is executed.
     """
     opts = _read_options()
+    if not _resolve_storage_url(opts):
+        return {"success": False, "error": _NO_STORAGE_ERROR}
 
     single_barcode = (body or {}).get("barcode", "").strip() if body else ""
 
@@ -376,6 +381,8 @@ def _handle_discover(body: dict[str, Any] | None = None) -> dict[str, Any]:
 def _handle_update() -> dict[str, Any]:
     """Update existing Storage products from K-Ruoka / S-kaupat."""
     opts = _read_options()
+    if not _resolve_storage_url(opts):
+        return {"success": False, "error": _NO_STORAGE_ERROR}
 
     import main as _main
 
@@ -750,7 +757,7 @@ _HTML = """\
   function esc(s) {
     var d = document.createElement("div");
     d.textContent = String(s);
-    return d.innerHTML;
+    return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function api(method, path, body) {

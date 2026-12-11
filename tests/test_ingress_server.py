@@ -316,6 +316,46 @@ class TestHandleUpdate:
 
 
 # ---------------------------------------------------------------------------
+# Discover/Update with no Storage URL
+# ---------------------------------------------------------------------------
+
+
+class TestMissingStorageRefusal:
+    """Discover and Update refuse before touching main.py when Storage is gone."""
+
+    MESSAGE = "Storage could not be found - set storage_hostname or storage_url"
+
+    def test_discover_refuses_with_empty_body(self, ingress_mod: ModuleType) -> None:
+        with mock.patch.object(ingress_mod, "_resolve_storage_url", return_value=""):
+            result = ingress_mod._handle_discover({})
+
+        assert result == {"success": False, "error": self.MESSAGE}
+
+    def test_batch_discover_does_not_run_the_pipeline(self, ingress_mod: ModuleType) -> None:
+        with mock.patch.object(ingress_mod, "_resolve_storage_url", return_value=""):
+            with mock.patch("main._discover_products") as discover:
+                ingress_mod._handle_discover()
+
+        discover.assert_not_called()
+
+    def test_single_barcode_discover_refuses(self, ingress_mod: ModuleType) -> None:
+        with mock.patch.object(ingress_mod, "_resolve_storage_url", return_value=""):
+            with mock.patch("main._discover_single_barcode") as single:
+                result = ingress_mod._handle_discover({"barcode": EAN})
+
+        assert result == {"success": False, "error": self.MESSAGE}
+        single.assert_not_called()
+
+    def test_update_refuses(self, ingress_mod: ModuleType) -> None:
+        with mock.patch.object(ingress_mod, "_resolve_storage_url", return_value=""):
+            with mock.patch("main._update_products") as update:
+                result = ingress_mod._handle_update()
+
+        assert result == {"success": False, "error": self.MESSAGE}
+        update.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
 # _handle_add_products
 # ---------------------------------------------------------------------------
 
@@ -749,6 +789,15 @@ class TestHTMLContent:
 
     def test_has_config_card(self, ingress_mod: ModuleType) -> None:
         assert 'id="config-card"' in ingress_mod._HTML
+
+    def test_esc_escapes_quotes_for_attribute_values(self, ingress_mod: ModuleType) -> None:
+        # esc() output goes inside src="..." and alt="..."; innerHTML alone
+        # leaves quotes as they are, so a product name could add attributes.
+        html = ingress_mod._HTML
+        start = html.index("function esc(s)")
+        body = html[start:html.index("}", start)]
+        assert """.replace(/"/g, "&quot;")""" in body
+        assert """.replace(/'/g, "&#39;")""" in body
 
     def test_has_select_all_button(self, ingress_mod: ModuleType) -> None:
         assert 'id="select-all-btn"' in ingress_mod._HTML
