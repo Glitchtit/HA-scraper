@@ -15,4 +15,6 @@ CONF_STORE_ID = "store_id"
 CONF_UPLOAD_IMAGES = "upload_images"
 
 # Defaults
+# The Storage add-on's address inside Home Assistant (as in HA-storage's const.py).
+DEFAULT_STORAGE_URL = "http://0a9ed235-ha-storage:8099"
 DEFAULT_UPLOAD_IMAGES = True

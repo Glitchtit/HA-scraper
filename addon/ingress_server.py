@@ -402,7 +402,7 @@ def _handle_add_products(body: dict[str, Any]) -> dict[str, Any]:
     _apply_env_from_options(opts)
     storage_url = _resolve_storage_url(opts)
     if not storage_url:
-        return {"success": False, "error": "Storage URL must be configured."}
+        return {"success": False, "error": _NO_STORAGE_ERROR}
 
     from scraper.storage_client import StorageClient, StorageAPIError
     from scraper.scraper import Product
@@ -962,9 +962,14 @@ _HTML = """\
         });
       })
       .then(function (data) {
-        if (data.logs && data.logs.length) appendLogs(label, data.logs);
+        var logs = (data.logs || []).slice();
+        if (data.error) logs.push({ level: "ERROR", message: String(data.error) });
+        if (logs.length) appendLogs(label, logs);
 
-        if (data.success !== true) {
+        if (data.error) {
+          actionStat.innerHTML = '<span class="error">' + esc(label) +
+            " failed: " + esc(data.error) + "</span>";
+        } else if (data.success !== true) {
           actionStat.innerHTML = '<span class="error">' + esc(label) +
             " finished with errors \\u2014 see terminal output.</span>";
         } else {
