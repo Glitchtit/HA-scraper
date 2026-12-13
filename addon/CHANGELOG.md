@@ -1,3 +1,7 @@
+## 2.8.4
+- When Discover or Update fails before it logs anything, for example because Storage cannot be found, the web page shows the error in the terminal and the status line instead of "see terminal output" over an empty terminal
+- The integration's setup form gives the Storage add-on's real address as its example, http://0a9ed235-ha-storage:8099 (it said http://a0a9ed235_ha_storage:8099, which does not exist), and fills it in by default
+
 ## 2.8.3
 - When Storage cannot be found, Discover and Update stop straight away with "Storage could not be found - set storage_hostname or storage_url" instead of a cryptic "Invalid URL" error, and a single scan no longer queries K-Ruoka first
 - Storage errors in the log no longer repeat their "Failed to fetch …" prefix
