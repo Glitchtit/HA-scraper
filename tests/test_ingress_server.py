@@ -377,7 +377,7 @@ class TestHandleAddProducts:
                 {"products": [{"name": "Test"}]}
             )
         assert result["success"] is False
-        assert "Storage URL" in result["error"]
+        assert result["error"] == ingress_mod._NO_STORAGE_ERROR
 
     def test_adds_product_successfully(self, ingress_mod: ModuleType) -> None:
         opts = {
@@ -798,6 +798,15 @@ class TestHTMLContent:
         body = html[start:html.index("}", start)]
         assert """.replace(/"/g, "&quot;")""" in body
         assert """.replace(/'/g, "&#39;")""" in body
+
+    def test_run_action_shows_task_error(self, ingress_mod: ModuleType) -> None:
+        # Discover/Update can end as {"success": False, "error": ...} with no
+        # logs (Storage not found, handler exception); the page must show it.
+        html = ingress_mod._HTML
+        start = html.index("function runAction(")
+        body = html[start:html.index("\n  }\n", start)]
+        assert 'logs.push({ level: "ERROR", message: String(data.error) })' in body
+        assert 'esc(data.error)' in body
 
     def test_has_select_all_button(self, ingress_mod: ModuleType) -> None:
         assert 'id="select-all-btn"' in ingress_mod._HTML
