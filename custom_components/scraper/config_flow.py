@@ -12,12 +12,13 @@ from .const import (
     CONF_STORAGE_URL,
     CONF_STORE_ID,
     CONF_UPLOAD_IMAGES,
+    DEFAULT_STORAGE_URL,
     DEFAULT_UPLOAD_IMAGES,
 )
 
 _USER_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_STORAGE_URL): str,
+        vol.Required(CONF_STORAGE_URL, default=DEFAULT_STORAGE_URL): str,
         vol.Required(CONF_STORE_ID): str,
     }
 )

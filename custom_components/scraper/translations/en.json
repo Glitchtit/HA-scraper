@@ -9,7 +9,7 @@
           "store_id": "K-Ruoka Store ID"
         },
         "data_description": {
-          "storage_url": "Base URL of your HA-Storage instance, e.g. http://a0a9ed235_ha_storage:8099",
+          "storage_url": "Base URL of your HA-Storage instance, e.g. http://0a9ed235-ha-storage:8099",
           "store_id": "K-group store ID, e.g. N110 for K-Supermarket Helsinki"
         }
       }
