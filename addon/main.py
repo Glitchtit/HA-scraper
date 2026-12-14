@@ -638,7 +638,7 @@ def _update_products(args: argparse.Namespace) -> int:
             if ean_pack.get(avail_ean, 1) != 1:
                 for entry in avail_entries:
                     if entry.get("price") is not None:
-                        entry["price"] = entry["price"] / ean_pack[avail_ean]
+                        entry["price"] = round(entry["price"] / ean_pack[avail_ean], 4)
             write_availability(storage, pid, avail_entries)
 
         if found is None:
@@ -668,7 +668,7 @@ def _update_products(args: argparse.Namespace) -> int:
         # availability sweep entries collected above, and only fall back to
         # a fresh _lookup_price query if neither yielded a price.
         # The availability entries are already per item.
-        price = found.price / pack if found.price is not None else None
+        price = round(found.price / pack, 4) if found.price is not None else None
         if price is None:
             price = _price_from_entries(avail_entries)
         price_answered = True
@@ -676,7 +676,7 @@ def _update_products(args: argparse.Namespace) -> int:
             failed_before = [s.failed_requests for s in price_scrapers]
             price = _lookup_price(price_scrapers, matched_ean)
             if price is not None:
-                price = price / pack
+                price = round(price / pack, 4)
             # No price and a failed request (rate limit, 403, breaker open)
             # is no answer: leave the product for the next run.
             price_answered = price is not None or failed_before == [
