@@ -1002,7 +1002,7 @@ class TestUpdatePackBarcodes:
 
     PACK, SINGLE = "5000112000001", "6408430000001"
 
-    def _run(self, barcodes, single_found=True):
+    def _run(self, barcodes, single_found=True, pack_price=6.48):
         from main import _update_products
 
         storage = MagicMock()
@@ -1024,7 +1024,7 @@ class TestUpdatePackBarcodes:
                 if q == self.PACK:
                     return iter([Product(name="Coca-Cola 6x0,33l", ean=q,
                                          description="Kuusi tölkkiä",
-                                         price=6.48 if priced else None)])
+                                         price=pack_price if priced else None)])
                 if q == self.SINGLE and single_found:
                     return iter([Product(name="Coca-Cola 0,33l", ean=q,
                                          price=1.29 if priced else None)])
@@ -1080,6 +1080,37 @@ class TestUpdatePackBarcodes:
             _update_products(Namespace(
                 store="K532", storage_url="x", upload_images=False))
         assert write.call_args.args[2][0]["price"] == 1.0
+
+    def test_pack_price_division_is_rounded(self):
+        # 5.94 / 6 is 0.9900000000000001 in binary floating point; the
+        # stored per-item price must be exactly 0.99.
+        storage, collect = self._run(
+            [{"product_id": 1, "barcode": self.PACK, "pack_size": 6}],
+            single_found=False,
+            pack_price=5.94,
+        )
+        _, kwargs = storage.update_product.call_args
+        assert kwargs["unit_price"] == 0.99
+
+    def test_availability_price_division_is_rounded(self):
+        # 7.47 / 3 is 2.4899999999999998 in binary floating point; the
+        # availability entry must carry exactly 2.49.
+        from main import _update_products
+
+        storage = MagicMock()
+        storage.get_all_products.return_value = [{"id": 1, "name": "x"}]
+        storage.get_all_barcodes.return_value = [
+            {"product_id": 1, "barcode": self.PACK, "pack_size": 3},
+        ]
+        entries = [{"store_id": "K532", "available": True, "price": 7.47}]
+        with patch("main.StorageClient", return_value=storage), \
+             patch("main.KRuokaScraper"), \
+             patch("main.resolve_ean", return_value=None), \
+             patch("main._collect_availability", return_value=entries), \
+             patch("main.write_availability") as write:
+            _update_products(Namespace(
+                store="K532", storage_url="x", upload_images=False))
+        assert write.call_args.args[2][0]["price"] == 2.49
 
 
 class TestAvailabilitySweep:
