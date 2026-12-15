@@ -77,16 +77,29 @@ def lookup_ean(
     Returns an :class:`SKaupatProduct` if found, or ``None`` if the
     product does not exist (HTTP 404).
 
+    S-kaupat lists EAN-8 barcodes only under the zero-padded 13-digit
+    form, so an 8-digit code that 404s is retried once as ``ean.zfill(13)``.
+
     Raises :class:`SKaupatError` on unexpected HTTP or parsing failures.
     """
     sess = session or _make_session()
-    url = _BASE_URL + _PRODUCT_PATH.format(ean=ean)
+    fetched = ean
+    url = _BASE_URL + _PRODUCT_PATH.format(ean=fetched)
     logger.debug("S-kaupat: fetching %s", url)
 
     try:
         resp = sess.get(url, timeout=15, allow_redirects=True)
     except requests.RequestException as exc:
         raise SKaupatError(f"HTTP request failed: {exc}") from exc
+
+    if resp.status_code == 404 and len(ean) == 8 and ean.isdigit():
+        fetched = ean.zfill(13)
+        url = _BASE_URL + _PRODUCT_PATH.format(ean=fetched)
+        logger.debug("S-kaupat: 404 for EAN %s, retrying as %s", ean, fetched)
+        try:
+            resp = sess.get(url, timeout=15, allow_redirects=True)
+        except requests.RequestException as exc:
+            raise SKaupatError(f"HTTP request failed: {exc}") from exc
 
     if resp.status_code == 404:
         return None
@@ -118,14 +131,14 @@ def lookup_ean(
             continue
         if val.get("__typename") != "Product":
             continue
-        if val.get("ean") != ean:
+        if val.get("ean") != fetched:
             continue
 
         name = val.get("name", "")
         if not name:
             continue
 
-        image_url = _IMAGE_URL.format(ean=ean)
+        image_url = _IMAGE_URL.format(ean=fetched)
         return SKaupatProduct(
             name=name,
             ean=ean,
