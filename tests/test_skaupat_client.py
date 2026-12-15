@@ -75,6 +75,41 @@ class TestLookupEan:
         result = lookup_ean("0000000000000", session=session)
         assert result is None
 
+    def test_ean8_retries_with_zero_padded_code(self):
+        not_found = MagicMock()
+        not_found.status_code = 404
+        ok = MagicMock()
+        ok.status_code = 200
+        ok.text = _build_html(
+            {
+                "Product:0000090493508": {
+                    "__typename": "Product",
+                    "ean": "0000090493508",
+                    "name": "X",
+                },
+            }
+        )
+
+        def fake_get(url, **kwargs):
+            return not_found if url.endswith("/tuote/90493508") else ok
+
+        session = MagicMock(spec=requests.Session)
+        session.get.side_effect = fake_get
+
+        result = lookup_ean("90493508", session=session)
+
+        assert result is not None
+        assert result.name == "X"
+        assert result.ean == "90493508"
+        assert "0000090493508" in result.image_url
+        assert session.get.call_count == 2
+
+    def test_ean13_404_is_not_retried(self):
+        session = self._mock_session(404)
+        result = lookup_ean("0000090493508", session=session)
+        assert result is None
+        assert session.get.call_count == 1
+
     def test_raises_on_unexpected_status(self):
         session = self._mock_session(500)
         with pytest.raises(SKaupatError, match="Unexpected HTTP 500"):

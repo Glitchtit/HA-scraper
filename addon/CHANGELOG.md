@@ -1,3 +1,6 @@
+## 2.8.6
+- Scanning an 8-digit barcode finds the product at S-kaupat, which lists these codes only with five leading zeros; the product is still saved under the barcode as scanned
+
 ## 2.8.5
 - Per-item prices of multipacks are rounded to 4 decimals, so 5.94 € for a 6-pack is stored as 0.99 instead of 0.9900000000000001
 
