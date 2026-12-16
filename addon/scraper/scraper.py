@@ -634,9 +634,10 @@ class KRuokaScraper:
         # big brands like Pirkka.
         is_multi = len(words) > 1
         api_queries = [query, words[0]] if is_multi else [query]
-        # Don't cap API results for multi-word queries — the client-side
-        # filter will discard many rows, so we need a larger pool.
-        api_limit = None if is_multi else max_products
+        # Don't cap API results at all — the client-side filter discards
+        # many rows, so no query should limit the raw upstream rows; the
+        # loop below stops after max_products matches anyway.
+        api_limit = None
 
         for api_query in api_queries:
             if self._use_graphql:
