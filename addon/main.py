@@ -15,7 +15,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from scraper.lookup import LookupFailed, resolve_ean
+from scraper.lookup import LookupFailed, resolve_ean, resolve_eans
 from scraper.storage_client import (
     StorageAPIError,
     StorageClient,
@@ -610,13 +610,9 @@ def _update_products(args: argparse.Namespace) -> int:
         found: Product | None = None
         matched_ean = ""
         try:
-            for ean in eans:
-                found = resolve_ean(
-                    ean, scrapers, searxng_url=getattr(args, "searxng_url", "")
-                )
-                if found is not None:
-                    matched_ean = ean
-                    break
+            found, matched_ean = resolve_eans(
+                eans, scrapers, searxng_url=getattr(args, "searxng_url", "")
+            )
         except LookupFailed as exc:
             # Nothing is known about the product this run: leave it as it
             # is, price refresh included.

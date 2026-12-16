@@ -1642,3 +1642,92 @@ class TestUpdateDoesLess:
         self._update(world)
 
         assert world.storage.called("update_product") == [((pid,), {"description": "Kevytmaito"})]
+
+
+# ---------------------------------------------------------------------------
+# Update: K-Ruoka is asked about every barcode before the fallbacks
+# ---------------------------------------------------------------------------
+
+class TestUpdateTriesKRuokaForEveryBarcodeFirst:
+    OLD, NEW = "6400000000001", "6400000000002"
+
+    def test_kruoka_barcode_preferred_over_skaupat_hit(self):
+        from main import _update_products
+        from scraper.skaupat_client import SKaupatProduct
+
+        storage = MagicMock()
+        storage.get_all_products.return_value = [
+            {"id": 1, "name": "Maito 1l", "unit_price": 1.00}]
+        storage.get_all_barcodes.return_value = [
+            {"product_id": 1, "barcode": self.OLD, "pack_size": 1},
+            {"product_id": 1, "barcode": self.NEW, "pack_size": 1},
+        ]
+
+        def make(**kw):
+            s = MagicMock()
+            s.store_id = kw.get("store_id")
+            s.failed_requests = 0
+            priced = kw.get("use_graphql", True) is False
+            s.search.side_effect = lambda q, max_products=10: iter(
+                [Product(name="Maito 1l", ean=self.NEW, price=1.25 if priced else None)]
+                if q == self.NEW else [])
+            return s
+
+        def skaupat(ean, **kw):
+            return SKaupatProduct(name="Maito 1l", ean=ean) if ean == self.OLD else None
+
+        with patch.dict("os.environ", {"FLARESOLVERR_URL": "http://fs"}), \
+             patch("scraper.lookup.skaupat_lookup", side_effect=skaupat), \
+             patch("main.StorageClient", return_value=storage), \
+             patch("main.KRuokaScraper", side_effect=make), \
+             patch("main._collect_availability", return_value=[]) as collect, \
+             patch("main._save_price_state"), \
+             patch("main._load_price_state", return_value={}):
+            _update_products(Namespace(store="K532", storage_url="x", upload_images=False))
+
+        assert collect.call_args.args[0] == self.NEW
+        _, kwargs = storage.update_product.call_args
+        assert kwargs["unit_price"] == 1.25
+
+    def test_pack_price_used_when_single_only_on_skaupat(self):
+        """Same root cause, multipack flavour: the single can is on S-kaupat
+        but K-Ruoka lists only the 6-pack. The S-kaupat hit for the single
+        stops the lookup, so the pack's K-Ruoka price (6.48 / 6) is never
+        written."""
+        from main import _update_products
+        from scraper.skaupat_client import SKaupatProduct
+
+        PACK, SINGLE = "5000112000001", "6408430000001"
+
+        storage = MagicMock()
+        storage.get_all_products.return_value = [
+            {"id": 1, "name": "Coca-Cola 0,33l", "unit_price": 1.20}]
+        storage.get_all_barcodes.return_value = [
+            {"product_id": 1, "barcode": PACK, "pack_size": 6},
+            {"product_id": 1, "barcode": SINGLE, "pack_size": 1},
+        ]
+
+        def make(**kw):
+            s = MagicMock()
+            s.store_id = kw.get("store_id")
+            s.failed_requests = 0
+            priced = kw.get("use_graphql", True) is False
+            s.search.side_effect = lambda q, max_products=10: iter(
+                [Product(name="Coca-Cola 6x0,33l", ean=PACK,
+                         price=6.48 if priced else None)] if q == PACK else [])
+            return s
+
+        with patch.dict("os.environ", {"FLARESOLVERR_URL": "http://fs"}), \
+             patch("scraper.lookup.skaupat_lookup",
+                   side_effect=lambda e, **k: SKaupatProduct(name="Coca-Cola 0,33l", ean=e)
+                   if e == SINGLE else None), \
+             patch("main.StorageClient", return_value=storage), \
+             patch("main.KRuokaScraper", side_effect=make), \
+             patch("main._collect_availability", return_value=[]), \
+             patch("main._save_price_state"), \
+             patch("main._load_price_state", return_value={}):
+            _update_products(Namespace(store="K532", storage_url="x", upload_images=False))
+
+        assert storage.update_product.called
+        _, kwargs = storage.update_product.call_args
+        assert abs(kwargs["unit_price"] - 1.08) < 1e-9
