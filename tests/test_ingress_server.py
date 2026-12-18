@@ -46,6 +46,23 @@ class TestResolveStorageUrl:
             == "http://storage:8099"
         )
 
+    @pytest.mark.parametrize(
+        "hostname",
+        [
+            "0a9ed235-ha-storage",
+            "0a9ed235-ha-storage:8099",
+            "http://0a9ed235-ha-storage:8099/",
+        ],
+    )
+    def test_storage_hostname_with_port_or_scheme(
+        self, ingress_mod: ModuleType, hostname: str
+    ) -> None:
+        """A storage_hostname typed with a port or scheme still resolves once."""
+        assert (
+            ingress_mod._resolve_storage_url({"storage_hostname": hostname})
+            == "http://0a9ed235-ha-storage:8099"
+        )
+
 
 # ---------------------------------------------------------------------------
 # _read_options

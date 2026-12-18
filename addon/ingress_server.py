@@ -144,7 +144,15 @@ def _resolve_storage_url(opts: dict[str, Any]) -> str:
     # 2. Bare hostname from config
     hostname = opts.get("storage_hostname", "").strip()
     if hostname:
-        _cached_storage_url = f"http://{hostname}:8099"
+        # Accept a value typed with a scheme or port (as Storage's docs show it).
+        for _prefix in ("http://", "https://"):
+            if hostname.startswith(_prefix):
+                hostname = hostname[len(_prefix):]
+                break
+        hostname = hostname.rstrip("/")
+        if ":" not in hostname:
+            hostname = f"{hostname}:8099"
+        _cached_storage_url = f"http://{hostname}"
         return _cached_storage_url
 
     # 3. Derive from our own container hostname
