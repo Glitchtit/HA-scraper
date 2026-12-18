@@ -136,7 +136,7 @@ def _resolve_storage_url(opts: dict[str, Any]) -> str:
         return _cached_storage_url
 
     # 1. Explicit full URL (legacy / backward compat)
-    url = opts.get("storage_url", "").strip()
+    url = opts.get("storage_url", "").strip().rstrip("/")
     if url:
         _cached_storage_url = url
         return url

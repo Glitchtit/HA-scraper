@@ -35,6 +35,19 @@ def _reset_storage_cache(ingress_mod: ModuleType) -> None:
 
 
 # ---------------------------------------------------------------------------
+# _resolve_storage_url
+# ---------------------------------------------------------------------------
+
+
+class TestResolveStorageUrl:
+    def test_explicit_storage_url_with_trailing_slash_is_trimmed(self, ingress_mod: ModuleType) -> None:
+        assert (
+            ingress_mod._resolve_storage_url({"storage_url": "http://storage:8099/"})
+            == "http://storage:8099"
+        )
+
+
+# ---------------------------------------------------------------------------
 # _read_options
 # ---------------------------------------------------------------------------
 
