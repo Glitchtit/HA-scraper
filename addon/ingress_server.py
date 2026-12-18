@@ -1119,9 +1119,10 @@ def _nightly_tick(now: datetime, previous: datetime) -> str | None:
     Called by the loop with the time now and at its previous tick, so the
     first tick after the add-on starts inside the hour does not count, but
     later ticks in the hour retry.  This keeps a Storage outage or a held
-    lock on the first minute from skipping the whole night.  Runs at most
-    once per calendar day (the date is kept in /data) and goes through the
-    same task registry and lock as ``POST /api/update``.
+    lock on the first minute from skipping the whole night.  An hour the
+    clock skips (spring clock change) counts as entered at the first tick
+    after it.  Runs at most once per calendar day (the date is kept in /data)
+    and goes through the same task registry and lock as ``POST /api/update``.
     Returns the task id, or ``None`` when nothing was started.
     """
     global _nightly_armed_for
@@ -1131,9 +1132,10 @@ def _nightly_tick(now: datetime, previous: datetime) -> str | None:
         hour = _DEFAULT_UPDATE_HOUR if raw is None else int(raw)
     except (TypeError, ValueError):
         hour = -1
-    if hour not in range(24) or now.hour != hour:
+    skipped = previous.date() == now.date() and previous.hour < hour < now.hour
+    if hour not in range(24) or (now.hour != hour and not skipped):
         return None
-    if previous.hour != hour or previous.date() != now.date():
+    if previous.hour != hour or previous.date() != now.date() or skipped:
         _nightly_armed_for = now.date()
     if _nightly_armed_for != now.date():
         return None
