@@ -31,4 +31,4 @@ schema:
   upload_images: bool
   flaresolverr_url: str?
   searxng_url: str?
-  update_hour: int?
+  update_hour: int(-1,23)?
