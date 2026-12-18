@@ -427,7 +427,7 @@ def _discover_products(args: argparse.Namespace) -> tuple[int, list[int]]:
 
         discovered_ids.append(int(product_id))
         raw_stock = entry.get("import_stock_amount")
-        is_storage_import = entry.get("source") == "storage-import"
+        is_storage_import = entry.get("source") in ("grocy-import", "storage-import")
         if is_storage_import and raw_stock is None:
             # Storage import with NULL amount = product had no stock in Storage — skip.
             logger.info(

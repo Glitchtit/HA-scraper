@@ -161,6 +161,42 @@ class TestDiscoverProducts:
 
     @patch("main.KRuokaScraper")
     @patch("main.StorageClient")
+    def test_grocy_import_without_amount_skips_stock(self, MockStorage, MockScraper):
+        """A grocy-import queue item with NULL amount had no stock: skip, do not add 1."""
+        from main import _discover_products
+        from argparse import Namespace
+
+        storage_instance = MockStorage.return_value
+        storage_instance.get_all_barcodes.return_value = []
+        storage_instance.get_barcode_queue.return_value = [
+            {"id": 42, "barcode": "6410405082657",
+             "source": "grocy-import", "import_stock_amount": None},
+        ]
+        storage_instance.get_product_by_barcode.side_effect = [
+            None,  # sync_product check
+            None,  # create_in_storage check
+        ]
+        storage_instance.create_product.return_value = 99
+
+        scraper_instance = MockScraper.return_value
+        scraper_instance.search.return_value = iter([
+            Product(name="Pirkka kevytmaito 1l", ean="6410405082657"),
+        ])
+
+        args = Namespace(
+            storage_url="https://storage.example.com",
+            store="N110",
+            location_id=2,
+            quantity_unit_id=2,
+            upload_images=False,
+        )
+        rc, discovered_ids = _discover_products(args)
+        assert rc == 0
+        assert discovered_ids == [99]
+        storage_instance.add_stock.assert_not_called()
+
+    @patch("main.KRuokaScraper")
+    @patch("main.StorageClient")
     def test_barcode_already_in_storage_stocks_existing_product(self, MockStorage, MockScraper):
         """A queued barcode that already maps to a product is stocked, not re-created."""
         from main import _discover_products
