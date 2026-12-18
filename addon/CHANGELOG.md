@@ -1,3 +1,10 @@
+## 2.8.8
+- A `storage_url` ending in `/` works: the health check asked for `//api/health`, got 404, and the nightly Update gave up as "Storage is unreachable"
+- Products queued by Storage's Grocy import with no amount are not put in stock: each one got the default 1
+- A `storage_hostname` typed with its port or `http://` is accepted
+- When Update finds only the pack barcode of a single product, the product keeps its name and picture instead of getting a placeholder name such as "Unknown product (EAN)" and the pack's photo
+- The nightly Update also runs on the night the clocks go forward, when the default 03:00 never happens
+
 ## 2.8.7
 - The nightly Update asks K-Ruoka about every barcode of a product before trying S-kaupat or SearXNG, so a product whose second barcode only K-Ruoka knows gets its K-Ruoka price and store availability again
 - A one-word search returns max_products results again: it returned fewer when the name filter dropped some of the first rows, for example 9 for "kevytmaito" with 10
