@@ -248,6 +248,18 @@ _capture_levels: list[tuple[logging.Logger, int]] = []
 _capture_lock = threading.Lock()
 
 
+def _configure_logging() -> None:
+    """Send INFO and above to the add-on log.
+
+    _capture_logs lowers the scraper loggers to DEBUG for the web terminal;
+    the root handlers get their own INFO level so those DEBUG lines stay
+    out of the add-on log.
+    """
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    for handler in logging.getLogger().handlers:
+        handler.setLevel(logging.INFO)
+
+
 @contextmanager
 def _capture_logs() -> Generator[list[dict[str, str]], None, None]:
     """Temporarily attach a capturing handler to scraper loggers.
@@ -1332,7 +1344,7 @@ def _start_storage_health_monitor(interval: float = 30.0) -> None:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    _configure_logging()
     opts = _read_options()
     _apply_env_from_options(opts)
     storage_url = _resolve_storage_url(opts)
