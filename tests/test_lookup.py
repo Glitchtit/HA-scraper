@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from scraper.lookup import LookupFailed, resolve_ean
+from scraper.lookup import LookupFailed, resolve_ean, resolve_eans
 from scraper.scraper import KRuokaScraper
 from scraper.searxng_client import SearXNGProduct
 from scraper.skaupat_client import SKaupatProduct
@@ -126,3 +126,27 @@ class TestGraphqlFailuresAreCounted:
         scraper = KRuokaScraper(store_id="K532")
         assert list(scraper.search(EAN)) == []
         assert scraper.failed_requests == 1
+
+
+class TestResolveEans:
+    """resolve_eans: K-Ruoka is asked about every barcode first."""
+
+    OLD, NEW = "6400000000001", "6400000000002"
+
+    def test_kruoka_hits_on_the_second_code_win_over_skaupat_on_the_first(self, world):
+        world.kruoka.catalogue = {"K532": {self.NEW: "Maito 1l"}}
+        world.skaupat[self.OLD] = SKaupatProduct(name="Maito 1l", ean=self.OLD)
+
+        product, matched = resolve_eans([self.OLD, self.NEW], _scrapers("K532"))
+
+        assert (product.name, product.ean) == ("Maito 1l", self.NEW)
+        assert matched == self.NEW
+
+    def test_skaupat_hit_wins_without_raising_when_a_store_failed(self, world):
+        world.kruoka.down = True  # every K-Ruoka store fails, none has any code
+        world.skaupat[self.NEW] = SKaupatProduct(name="Maito 1l", ean=self.NEW)
+
+        product, matched = resolve_eans([self.OLD, self.NEW], _scrapers("K532"))
+
+        assert (product.name, product.ean) == ("Maito 1l", self.NEW)
+        assert matched == self.NEW

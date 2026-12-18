@@ -428,6 +428,15 @@ class TestGraphqlSearch:
         assert len(products) == 2
 
 
+def test_single_word_search_fills_max_products_after_filtering():
+    items = [_gql_product("Pirkka rasvaton maito 1l", "0")] + [
+        _gql_product(f"Kevytmaito {i} 1l", str(i)) for i in range(1, 12)]
+    session = _make_mock_session([_gql_page(items, total=len(items))])
+    scraper = KRuokaScraper(store_id="K532", session=session, request_delay=0)
+    products = list(scraper.search("kevytmaito", max_products=10))
+    assert len(products) == 10
+
+
 # ---------------------------------------------------------------------------
 # GraphQL browse – _browse_graphql
 # ---------------------------------------------------------------------------

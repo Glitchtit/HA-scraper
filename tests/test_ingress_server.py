@@ -6,7 +6,7 @@ import json
 import logging
 import threading
 import time
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
@@ -985,3 +985,26 @@ class TestNightlyUpdate:
             assert self._tick(ingress_mod, "2026-11-18T03:00", "2026-11-18T03:01")
 
         assert len(runs) == 1
+
+
+# ---------------------------------------------------------------------------
+# _configure_logging
+# ---------------------------------------------------------------------------
+
+
+def test_capture_does_not_leak_debug_to_addon_log(ingress_mod: ModuleType) -> None:
+    root = logging.getLogger()
+    old_handlers, old_level = root.handlers[:], root.level
+    root.handlers[:] = []
+    try:
+        ingress_mod._configure_logging()
+        stream = StringIO()
+        root.handlers[0].setStream(stream)
+        with ingress_mod._capture_logs() as records:
+            logging.getLogger("scraper.scraper").debug("No GraphQL results at offset=0")
+            logging.getLogger("scraper.scraper").info("Found 3 products")
+    finally:
+        root.handlers[:], root.level = old_handlers, old_level
+    assert len(records) == 2                       # web terminal keeps DEBUG
+    assert "No GraphQL results" not in stream.getvalue()   # add-on log stays at INFO
+    assert "Found 3 products" in stream.getvalue()

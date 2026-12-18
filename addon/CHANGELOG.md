@@ -1,3 +1,9 @@
+## 2.8.7
+- The nightly Update asks K-Ruoka about every barcode of a product before trying S-kaupat or SearXNG, so a product whose second barcode only K-Ruoka knows gets its K-Ruoka price and store availability again
+- A one-word search returns max_products results again: it returned fewer when the name filter dropped some of the first rows, for example 9 for "kevytmaito" with 10
+- The add-on log stays at INFO while Discover or Update runs, instead of also filling with the DEBUG lines meant for the web terminal
+- `update_hour` accepts only -1 to 23: a value such as 24 is refused when the configuration is saved, instead of being accepted and then silently never running the nightly Update
+
 ## 2.8.6
 - Scanning an 8-digit barcode finds the product at S-kaupat, which lists these codes only with five leading zeros; the product is still saved under the barcode as scanned
 
