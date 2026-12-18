@@ -427,7 +427,7 @@ def _discover_products(args: argparse.Namespace) -> tuple[int, list[int]]:
 
         discovered_ids.append(int(product_id))
         raw_stock = entry.get("import_stock_amount")
-        is_storage_import = entry.get("source") == "storage-import"
+        is_storage_import = entry.get("source") in ("grocy-import", "storage-import")
         if is_storage_import and raw_stock is None:
             # Storage import with NULL amount = product had no stock in Storage — skip.
             logger.info(
@@ -649,12 +649,14 @@ def _update_products(args: argparse.Namespace) -> int:
 
         # Update product in Storage.
         update_fields: dict = {}
+        pack = ean_pack.get(matched_ean, 1)
         # Only a placeholder name is replaced: a real one may be a rename made
         # in Storage, by hand or by its optimizer, and must not be undone.
-        if found.name and found.name != current_name and _is_placeholder_name(current_name):
+        # A pack's name, description and picture describe the pack, not the
+        # single product.
+        if (pack == 1 and found.name and found.name != current_name
+                and _is_placeholder_name(current_name)):
             update_fields["name"] = found.name
-        pack = ean_pack.get(matched_ean, 1)
-        # A pack's description describes the pack, not the single product.
         if (pack == 1 and found.description
                 and found.description != storage_product.get("description")):
             update_fields["description"] = found.description
@@ -709,7 +711,8 @@ def _update_products(args: argparse.Namespace) -> int:
             _save_price_state(price_state)
 
         # A product that has a picture keeps it.
-        if found.image_url and args.upload_images and not storage_product.get("picture_filename"):
+        if (pack == 1 and found.image_url and args.upload_images
+                and not storage_product.get("picture_filename")):
             upload_image(storage, pid, found.image_url, found.ean)
 
         updated += 1

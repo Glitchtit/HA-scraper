@@ -161,6 +161,42 @@ class TestDiscoverProducts:
 
     @patch("main.KRuokaScraper")
     @patch("main.StorageClient")
+    def test_grocy_import_without_amount_skips_stock(self, MockStorage, MockScraper):
+        """A grocy-import queue item with NULL amount had no stock: skip, do not add 1."""
+        from main import _discover_products
+        from argparse import Namespace
+
+        storage_instance = MockStorage.return_value
+        storage_instance.get_all_barcodes.return_value = []
+        storage_instance.get_barcode_queue.return_value = [
+            {"id": 42, "barcode": "6410405082657",
+             "source": "grocy-import", "import_stock_amount": None},
+        ]
+        storage_instance.get_product_by_barcode.side_effect = [
+            None,  # sync_product check
+            None,  # create_in_storage check
+        ]
+        storage_instance.create_product.return_value = 99
+
+        scraper_instance = MockScraper.return_value
+        scraper_instance.search.return_value = iter([
+            Product(name="Pirkka kevytmaito 1l", ean="6410405082657"),
+        ])
+
+        args = Namespace(
+            storage_url="https://storage.example.com",
+            store="N110",
+            location_id=2,
+            quantity_unit_id=2,
+            upload_images=False,
+        )
+        rc, discovered_ids = _discover_products(args)
+        assert rc == 0
+        assert discovered_ids == [99]
+        storage_instance.add_stock.assert_not_called()
+
+    @patch("main.KRuokaScraper")
+    @patch("main.StorageClient")
     def test_barcode_already_in_storage_stocks_existing_product(self, MockStorage, MockScraper):
         """A queued barcode that already maps to a product is stocked, not re-created."""
         from main import _discover_products
@@ -1002,13 +1038,14 @@ class TestUpdatePackBarcodes:
 
     PACK, SINGLE = "5000112000001", "6408430000001"
 
-    def _run(self, barcodes, single_found=True, pack_price=6.48):
+    def _run(self, barcodes, single_found=True, pack_price=6.48,
+             name="Coca-Cola 0,33l", upload_images=False):
         from main import _update_products
 
         storage = MagicMock()
         storage.get_all_products.return_value = [
-            {"id": 1, "name": "Coca-Cola 0,33l", "unit_price": 1.20,
-             "description": "Yksi tölkki"},
+            {"id": 1, "name": name, "unit_price": 1.20,
+             "description": "Yksi tölkki", "picture_filename": None},
         ]
         storage.get_all_barcodes.return_value = barcodes
         searched: list[str] = []
@@ -1024,9 +1061,11 @@ class TestUpdatePackBarcodes:
                 if q == self.PACK:
                     return iter([Product(name="Coca-Cola 6x0,33l", ean=q,
                                          description="Kuusi tölkkiä",
+                                         image_url="https://img/pack.jpg",
                                          price=pack_price if priced else None)])
                 if q == self.SINGLE and single_found:
                     return iter([Product(name="Coca-Cola 0,33l", ean=q,
+                                         image_url="https://img/can.jpg",
                                          price=1.29 if priced else None)])
                 return iter([])
             s.search.side_effect = search
@@ -1039,10 +1078,12 @@ class TestUpdatePackBarcodes:
              patch("main.KRuokaScraper", side_effect=make), \
              patch("main._collect_availability", return_value=[]) as collect, \
              patch("main._save_price_state"), \
-             patch("main._load_price_state", return_value={}):
+             patch("main._load_price_state", return_value={}), \
+             patch("main.upload_image") as upload:
             rc = _update_products(Namespace(
-                store="K532", storage_url="x", upload_images=False))
+                store="K532", storage_url="x", upload_images=upload_images))
         assert rc == 0
+        self.upload = upload
         return storage, collect
 
     def test_single_barcode_preferred_over_pack(self):
@@ -1062,6 +1103,25 @@ class TestUpdatePackBarcodes:
         _, kwargs = storage.update_product.call_args
         assert kwargs["unit_price"] == pytest.approx(1.08)
         assert "description" not in kwargs
+
+    def test_pack_name_and_picture_not_copied_when_only_pack_found(self):
+        storage, _ = self._run([
+            {"product_id": 1, "barcode": self.PACK, "pack_size": 6},
+            {"product_id": 1, "barcode": self.SINGLE, "pack_size": 1},
+        ], single_found=False, name=f"Unknown product ({self.SINGLE})",
+            upload_images=True)
+        _, kwargs = storage.update_product.call_args
+        assert "name" not in kwargs
+        assert kwargs["unit_price"] == pytest.approx(1.08)
+        self.upload.assert_not_called()
+
+    def test_single_name_and_picture_copied_when_single_found(self):
+        storage, _ = self._run([
+            {"product_id": 1, "barcode": self.SINGLE, "pack_size": 1},
+        ], name=f"Unknown product ({self.SINGLE})", upload_images=True)
+        _, kwargs = storage.update_product.call_args
+        assert kwargs["name"] == "Coca-Cola 0,33l"
+        self.upload.assert_called_once()
 
     def test_pack_availability_prices_are_per_item(self):
         from main import _update_products

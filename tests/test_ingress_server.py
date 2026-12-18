@@ -35,6 +35,36 @@ def _reset_storage_cache(ingress_mod: ModuleType) -> None:
 
 
 # ---------------------------------------------------------------------------
+# _resolve_storage_url
+# ---------------------------------------------------------------------------
+
+
+class TestResolveStorageUrl:
+    def test_explicit_storage_url_with_trailing_slash_is_trimmed(self, ingress_mod: ModuleType) -> None:
+        assert (
+            ingress_mod._resolve_storage_url({"storage_url": "http://storage:8099/"})
+            == "http://storage:8099"
+        )
+
+    @pytest.mark.parametrize(
+        "hostname",
+        [
+            "0a9ed235-ha-storage",
+            "0a9ed235-ha-storage:8099",
+            "http://0a9ed235-ha-storage:8099/",
+        ],
+    )
+    def test_storage_hostname_with_port_or_scheme(
+        self, ingress_mod: ModuleType, hostname: str
+    ) -> None:
+        """A storage_hostname typed with a port or scheme still resolves once."""
+        assert (
+            ingress_mod._resolve_storage_url({"storage_hostname": hostname})
+            == "http://0a9ed235-ha-storage:8099"
+        )
+
+
+# ---------------------------------------------------------------------------
 # _read_options
 # ---------------------------------------------------------------------------
 
@@ -880,6 +910,45 @@ class TestNightlyUpdate:
         task_id = max(ingress_mod._tasks, key=int)
         assert ingress_mod._tasks[task_id]["success"] is True
 
+    def test_runs_when_the_clock_skips_the_hour(self, ingress_mod, runs):
+        """The clock jumps 02:59 -> 04:00, so hour 3 never arrives; the tick
+        after the jump still counts as the hour passing."""
+        with self._opts(ingress_mod, update_hour=3):
+            assert self._tick(ingress_mod, "2027-03-28T02:59", "2027-03-28T04:00")
+            assert self._tick(ingress_mod, "2027-03-28T04:00", "2027-03-28T04:01") is None
+
+        assert len(runs) == 1
+
+    def test_spring_forward_night_runs_once(self, ingress_mod, runs):
+        """Minute by minute in Helsinki wall-clock time: the clock-change
+        night starts exactly one Update, and the next normal night one more."""
+        from datetime import datetime, timedelta, timezone
+        from zoneinfo import ZoneInfo
+
+        helsinki = ZoneInfo("Europe/Helsinki")
+
+        def minute_ticks(start: datetime) -> list:
+            """Local Helsinki datetimes for 24*60 consecutive minute ticks,
+            tzinfo dropped, the way the loop sees them on the wall clock."""
+            out, t = [], start
+            for _ in range(24 * 60):
+                out.append(t.astimezone(helsinki).replace(tzinfo=None))
+                t += timedelta(minutes=1)
+            return out
+
+        with self._opts(ingress_mod, update_hour=3):
+            # The night the clock skips 03:00.
+            times = minute_ticks(datetime(2027, 3, 27, 21, 0, tzinfo=timezone.utc))
+            for previous, now in zip(times, times[1:]):
+                self._tick(ingress_mod, previous.isoformat(), now.isoformat())
+            assert len(runs) == 1
+
+            # The next night is normal: hour 3 arrives and runs once more.
+            times = minute_ticks(datetime(2027, 3, 28, 21, 0, tzinfo=timezone.utc))
+            for previous, now in zip(times, times[1:]):
+                self._tick(ingress_mod, previous.isoformat(), now.isoformat())
+            assert len(runs) == 2
+
     def test_not_twice_the_same_day(self, ingress_mod, runs):
         with self._opts(ingress_mod, update_hour=3):
             self._tick(ingress_mod, "2026-11-18T02:59", "2026-11-18T03:00")
@@ -893,6 +962,14 @@ class TestNightlyUpdate:
         """The first tick after a start inside the hour is not an hour passing."""
         with self._opts(ingress_mod, update_hour=3):
             assert self._tick(ingress_mod, "2026-11-18T03:10", "2026-11-18T03:11") is None
+
+        assert runs == []
+
+    def test_not_on_a_start_after_the_hour(self, ingress_mod, runs):
+        """A tick after the hour with nothing skipped starts nothing: hour 3
+        is simply past, and the clock did not skip it."""
+        with self._opts(ingress_mod, update_hour=3):
+            assert self._tick(ingress_mod, "2026-11-18T04:10", "2026-11-18T04:11") is None
 
         assert runs == []
 
