@@ -1,3 +1,7 @@
+## 2.8.10
+- A barcode scanned while Storage briefly fails (a restart, a timeout, a 5xx) stays queued and is retried on the next run, instead of being marked failed for good
+- When Storage stops answering during the nightly Update, the run stops after 3 failed saves in a row instead of still asking K-Ruoka and S-kaupat about every remaining product
+
 ## 2.8.9
 - When SearXNG answers "Unknown product (EAN)" for one barcode of a product, Update tries its other barcodes for a real name before settling for the placeholder
 - On the night the clocks go forward, a nightly Update whose first try fails (Storage unreachable, another operation running) is retried later in the hour that replaces the skipped one
