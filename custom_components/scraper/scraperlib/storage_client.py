@@ -55,6 +55,10 @@ def _response_error_detail(response: requests.Response | None) -> str:
 class StorageAPIError(Exception):
     """Raised when the Storage API returns an unexpected response."""
 
+    def __init__(self, message: str = "", status: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 # ------------------------------------------------------------------
 # Client
@@ -349,7 +353,10 @@ class StorageClient:
             return resp
         except requests.RequestException as exc:
             detail = _response_error_detail(getattr(exc, "response", None))
-            raise StorageAPIError(f"Failed to {action}: {exc}{detail}") from exc
+            raise StorageAPIError(
+                f"Failed to {action}: {exc}{detail}",
+                status=getattr(getattr(exc, "response", None), "status_code", None),
+            ) from exc
 
 
 # ------------------------------------------------------------------

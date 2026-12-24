@@ -48,6 +48,27 @@ class TestUrl:
 
 
 # ---------------------------------------------------------------------------
+# StorageClient._request: the error carries the HTTP status code
+# ---------------------------------------------------------------------------
+
+class TestRequestStatus:
+    def test_http_error_sets_status(self):
+        client, session = _make_client()
+        http_err = requests.HTTPError(response=MagicMock(status_code=503))
+        session.get.return_value = _mock_response(raise_for=http_err, status_code=503)
+        with pytest.raises(StorageAPIError) as excinfo:
+            client._request("get", "/api/products", "list products")
+        assert excinfo.value.status == 503
+
+    def test_connection_error_has_no_status(self):
+        client, session = _make_client()
+        session.get.side_effect = requests.ConnectionError("refused")
+        with pytest.raises(StorageAPIError) as excinfo:
+            client._request("get", "/api/products", "list products")
+        assert excinfo.value.status is None
+
+
+# ---------------------------------------------------------------------------
 # StorageClient.get_product_by_barcode
 # ---------------------------------------------------------------------------
 

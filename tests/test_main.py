@@ -1640,6 +1640,74 @@ class TestKRuokaUnreachable:
 
 
 # ---------------------------------------------------------------------------
+# Storage hiccups while saving a queued scan: the item stays pending
+# ---------------------------------------------------------------------------
+
+class TestStorageHiccupWhileSavingAQueuedScan:
+    EAN = "6410405082657"
+
+    def _args(self):
+        return Namespace(
+            store="K532", storage_url="http://storage", upload_images=False,
+            searxng_url="http://searxng:8080",
+            location_id=None, quantity_unit_id=None,
+        )
+
+    def test_queue_item_stays_pending_and_is_saved_next_run(self, world):
+        from main import _discover_products
+
+        world.kruoka.catalogue = {"K532": {self.EAN: "Pirkka kevytmaito 1l"}}
+        world.storage.enqueue(self.EAN)
+        world.storage.failing["create_product"] = StorageAPIError(
+            "Failed to create product 'Pirkka kevytmaito 1l': "
+            "503 Server Error: Service Unavailable",
+            status=503,
+        )
+
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 1
+        assert world.storage.queue[0]["status"] == "pending"
+
+        del world.storage.failing["create_product"]
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 0
+        assert world.storage.queue[0]["status"] == "done"
+        assert world.storage.stock[world.storage.barcodes[self.EAN]] == 1.0
+
+    def test_connection_error_stays_pending(self, world):
+        from main import _discover_products
+
+        world.kruoka.catalogue = {"K532": {self.EAN: "Pirkka kevytmaito 1l"}}
+        world.storage.enqueue(self.EAN)
+        world.storage.failing["create_product"] = StorageAPIError(
+            "Failed to create product 'Pirkka kevytmaito 1l': connection refused",
+        )
+
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 1
+        assert world.storage.queue[0]["status"] == "pending"
+
+    def test_rejected_by_storage_is_marked_error(self, world):
+        from main import _discover_products
+
+        world.kruoka.catalogue = {"K532": {self.EAN: "Pirkka kevytmaito 1l"}}
+        world.storage.enqueue(self.EAN)
+        world.storage.failing["create_product"] = StorageAPIError(
+            "Failed to create product 'Pirkka kevytmaito 1l': 422 Unprocessable Entity",
+            status=422,
+        )
+
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 1
+        assert world.storage.queue[0]["status"] == "error"
+        assert "422" in world.storage.queue[0]["error_message"]
+
+
+# ---------------------------------------------------------------------------
 # Update does no more than it needs to
 # ---------------------------------------------------------------------------
 

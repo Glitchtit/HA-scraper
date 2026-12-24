@@ -394,13 +394,18 @@ def _discover_products(args: argparse.Namespace) -> tuple[int, list[int]]:
                 product_id = (storage.get_product_by_barcode(barcode) or {}).get("id")
         except StorageAPIError as exc:
             logger.error("Storage error for '%s': %s", product.name, exc)
-            if queue_id is not None:
-                try:
-                    storage.update_barcode_queue_item(
-                        queue_id, status="error", error_message=str(exc),
-                    )
-                except StorageAPIError:
-                    pass
+            if exc.status is not None and 400 <= exc.status < 500:
+                # Storage rejected the product: the item stays failed.
+                if queue_id is not None:
+                    try:
+                        storage.update_barcode_queue_item(
+                            queue_id, status="error", error_message=str(exc),
+                        )
+                    except StorageAPIError:
+                        pass
+            else:
+                # Temporary Storage error: the item stays pending.
+                logger.info("  Left in the queue for the next run.")
             errors += 1
             continue
         if product_id is None:
