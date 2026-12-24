@@ -104,7 +104,8 @@ def resolve_eans(
     :class:`LookupFailed` is raised, and SearXNG is not asked — a
     web-search name must not stand in for the catalogue during an outage.
     A fallback that fails while K-Ruoka answered is logged and counts as
-    "not there".
+    "not there".  A SearXNG "Unknown product" placeholder only wins when no
+    other barcode has a real name.
     """
     unanswered: list[str] = []
     for ean in eans:
@@ -123,10 +124,18 @@ def resolve_eans(
         )
 
     if searxng_url:
+        placeholder: Optional[tuple[Product, str]] = None
         for ean in eans:
             product = _resolve_ean_searxng(ean, searxng_url)
-            if product is not None:
-                return product, ean
+            if product is None:
+                continue
+            if product.name == f"Unknown product ({ean})":
+                if placeholder is None:
+                    placeholder = (product, ean)
+                continue
+            return product, ean
+        if placeholder is not None:
+            return placeholder
 
     return None, ""
 
