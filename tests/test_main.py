@@ -1638,6 +1638,129 @@ class TestKRuokaUnreachable:
         assert world.storage.called("update_product") == []
         assert world.storage.called("set_product_availability") == []
 
+    def test_update_stops_after_three_storage_write_failures(self, world, monkeypatch):
+        """Storage down: stop the run instead of looking up every product."""
+        from main import _update_products
+
+        monkeypatch.setenv("FLARESOLVERR_URL", "http://fs:8191")
+        cat = {}
+        for i in range(20):
+            ean = f"64104050{i:05d}"
+            cat[ean] = f"Tuote {i}"
+            world.storage.add_product(f"Unknown product ({ean})", barcode=ean)
+        world.kruoka.catalogue = {"K532": cat}
+        down = StorageAPIError("Failed to update product: Connection refused")
+        for m in ("update_product", "set_product_availability", "upload_product_image",
+                  "get_product_by_barcode", "upsert_store"):
+            world.storage.failing[m] = down
+
+        rc = _update_products(Namespace(store="K532", storage_url="http://storage",
+                                        upload_images=True, searxng_url=""))
+
+        assert rc == 1
+        assert len(world.storage.called("update_product")) == 3
+        assert len(world.kruoka.asked("graphql")) <= 3
+        assert len(world.kruoka.asked("krapi-search")) <= 3
+
+    def test_update_continues_when_the_write_failures_are_not_in_a_row(
+        self, world, monkeypatch,
+    ):
+        """A success resets the counter: only three *consecutive* failures stop."""
+        from main import _update_products
+
+        monkeypatch.setenv("FLARESOLVERR_URL", "http://fs:8191")
+        cat = {}
+        for i in range(6):
+            ean = f"64104050{i:05d}"
+            cat[ean] = f"Tuote {i}"
+            world.storage.add_product(f"Unknown product ({ean})", barcode=ean)
+        world.kruoka.catalogue = {"K532": cat}
+        # Products 1, 2, 4 and 5 fail; 3 and 6 succeed.
+        original = world.storage.update_product
+        seen: list[int] = []
+
+        def flaky(product_id, **fields):
+            seen.append(product_id)
+            if product_id in (1, 2, 4, 5):
+                raise StorageAPIError("Failed to update product: Connection refused")
+            original(product_id, **fields)
+
+        monkeypatch.setattr(world.storage, "update_product", flaky)
+
+        rc = _update_products(Namespace(store="K532", storage_url="http://storage",
+                                        upload_images=True, searxng_url=""))
+
+        assert rc == 1
+        assert seen == [1, 2, 3, 4, 5, 6]
+
+
+# ---------------------------------------------------------------------------
+# Storage hiccups while saving a queued scan: the item stays pending
+# ---------------------------------------------------------------------------
+
+class TestStorageHiccupWhileSavingAQueuedScan:
+    EAN = "6410405082657"
+
+    def _args(self):
+        return Namespace(
+            store="K532", storage_url="http://storage", upload_images=False,
+            searxng_url="http://searxng:8080",
+            location_id=None, quantity_unit_id=None,
+        )
+
+    def test_queue_item_stays_pending_and_is_saved_next_run(self, world):
+        from main import _discover_products
+
+        world.kruoka.catalogue = {"K532": {self.EAN: "Pirkka kevytmaito 1l"}}
+        world.storage.enqueue(self.EAN)
+        world.storage.failing["create_product"] = StorageAPIError(
+            "Failed to create product 'Pirkka kevytmaito 1l': "
+            "503 Server Error: Service Unavailable",
+            status=503,
+        )
+
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 1
+        assert world.storage.queue[0]["status"] == "pending"
+
+        del world.storage.failing["create_product"]
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 0
+        assert world.storage.queue[0]["status"] == "done"
+        assert world.storage.stock[world.storage.barcodes[self.EAN]] == 1.0
+
+    def test_connection_error_stays_pending(self, world):
+        from main import _discover_products
+
+        world.kruoka.catalogue = {"K532": {self.EAN: "Pirkka kevytmaito 1l"}}
+        world.storage.enqueue(self.EAN)
+        world.storage.failing["create_product"] = StorageAPIError(
+            "Failed to create product 'Pirkka kevytmaito 1l': connection refused",
+        )
+
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 1
+        assert world.storage.queue[0]["status"] == "pending"
+
+    def test_rejected_by_storage_is_marked_error(self, world):
+        from main import _discover_products
+
+        world.kruoka.catalogue = {"K532": {self.EAN: "Pirkka kevytmaito 1l"}}
+        world.storage.enqueue(self.EAN)
+        world.storage.failing["create_product"] = StorageAPIError(
+            "Failed to create product 'Pirkka kevytmaito 1l': 422 Unprocessable Entity",
+            status=422,
+        )
+
+        rc, _ = _discover_products(self._args())
+
+        assert rc == 1
+        assert world.storage.queue[0]["status"] == "error"
+        assert "422" in world.storage.queue[0]["error_message"]
+
 
 # ---------------------------------------------------------------------------
 # Update does no more than it needs to

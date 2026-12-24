@@ -231,6 +231,6 @@ class TestQueueDiscover:
         rc, _ = main._discover_products(self._args())
 
         assert rc == 1
-        # Both were tried; each records its own error, as before.
-        assert [i["status"] for i in world.storage.queue] == ["error", "error"]
+        # Both were tried; a status-less Storage error leaves each pending.
+        assert [i["status"] for i in world.storage.queue] == ["pending", "pending"]
         assert world.storage.called("create_product") == []

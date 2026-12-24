@@ -394,13 +394,18 @@ def _discover_products(args: argparse.Namespace) -> tuple[int, list[int]]:
                 product_id = (storage.get_product_by_barcode(barcode) or {}).get("id")
         except StorageAPIError as exc:
             logger.error("Storage error for '%s': %s", product.name, exc)
-            if queue_id is not None:
-                try:
-                    storage.update_barcode_queue_item(
-                        queue_id, status="error", error_message=str(exc),
-                    )
-                except StorageAPIError:
-                    pass
+            if exc.status is not None and 400 <= exc.status < 500:
+                # Storage rejected the product: the item stays failed.
+                if queue_id is not None:
+                    try:
+                        storage.update_barcode_queue_item(
+                            queue_id, status="error", error_message=str(exc),
+                        )
+                    except StorageAPIError:
+                        pass
+            else:
+                # Temporary Storage error: the item stays pending.
+                logger.info("  Left in the queue for the next run.")
             errors += 1
             continue
         if product_id is None:
@@ -463,6 +468,10 @@ def _discover_products(args: argparse.Namespace) -> tuple[int, list[int]]:
 
 _PRICE_BUDGET = 200
 _PRICE_TTL_SECONDS = 3 * 86400
+
+# Consecutive Storage write failures that end an Update run: once Storage stops
+# answering, the lookups for the remaining products are wasted work.
+_STORAGE_FAILURE_LIMIT = 3
 
 
 def _price_state_path() -> Path:
@@ -578,6 +587,8 @@ def _update_products(args: argparse.Namespace) -> int:
 
     logger.info("Updating %d product(s) from K-Ruoka / S-kaupat …", len(products))
     updated = skipped = errors = 0
+    # Consecutive Storage write failures, reset by every successful write.
+    storage_failures = 0
 
     # kr-api price lookups are budgeted per run (rate-limit avoidance).
     price_state = _load_price_state()
@@ -596,7 +607,7 @@ def _update_products(args: argparse.Namespace) -> int:
                 "deferred to a later run.", _PRICE_BUDGET, deferred,
             )
 
-    for storage_product in products:
+    for handled, storage_product in enumerate(products, start=1):
         pid = int(storage_product["id"])
         current_name = storage_product.get("name", "?")
         eans = pid_to_eans.get(pid, [])
@@ -687,6 +698,7 @@ def _update_products(args: argparse.Namespace) -> int:
         if update_fields:
             try:
                 storage.update_product(pid, **update_fields)
+                storage_failures = 0
                 new_name = update_fields.get("name", current_name)
                 price_note = (
                     f" (price {update_fields['unit_price']:.2f} EUR)"
@@ -699,6 +711,13 @@ def _update_products(args: argparse.Namespace) -> int:
             except StorageAPIError as exc:
                 logger.error("  Failed to update product %d ('%s'): %s", pid, current_name, exc)
                 errors += 1
+                storage_failures += 1
+                if storage_failures >= _STORAGE_FAILURE_LIMIT:
+                    logger.error(
+                        "Storage stopped answering; Update stopped after %d product(s).",
+                        handled,
+                    )
+                    break
                 continue
         else:
             logger.debug("  Product %d ('%s') already up to date.", pid, current_name)
