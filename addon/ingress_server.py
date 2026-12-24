@@ -1107,6 +1107,7 @@ def _start_task(path: str, handler: Any, body: dict[str, Any]) -> str | None:
 
 _DEFAULT_UPDATE_HOUR = 3
 _nightly_armed_for: date | None = None
+_nightly_shifted_to: tuple[date, int] | None = None
 
 
 def _nightly_state_path() -> Path:
@@ -1121,11 +1122,13 @@ def _nightly_tick(now: datetime, previous: datetime) -> str | None:
     later ticks in the hour retry.  This keeps a Storage outage or a held
     lock on the first minute from skipping the whole night.  An hour the
     clock skips (spring clock change) counts as entered at the first tick
-    after it.  Runs at most once per calendar day (the date is kept in /data)
-    and goes through the same task registry and lock as ``POST /api/update``.
-    Returns the task id, or ``None`` when nothing was started.
+    after it.  If that first try fails, later ticks in the same hour retry, as
+    they would in the skipped hour.  Runs at most once per calendar day (the
+    date is kept in /data) and goes through the same task registry and lock as
+    ``POST /api/update``.  Returns the task id, or ``None`` when nothing was
+    started.
     """
-    global _nightly_armed_for
+    global _nightly_armed_for, _nightly_shifted_to
     opts = _read_options()
     raw = opts.get("update_hour")
     try:
@@ -1133,6 +1136,10 @@ def _nightly_tick(now: datetime, previous: datetime) -> str | None:
     except (TypeError, ValueError):
         hour = -1
     skipped = previous.date() == now.date() and previous.hour < hour < now.hour
+    if skipped:
+        _nightly_shifted_to = (now.date(), now.hour)
+    if _nightly_shifted_to == (now.date(), now.hour):
+        hour = now.hour
     if hour not in range(24) or (now.hour != hour and not skipped):
         return None
     if previous.hour != hour or previous.date() != now.date() or skipped:

@@ -873,8 +873,10 @@ class TestNightlyUpdate:
     def _reset_armed(self, ingress_mod: ModuleType) -> None:
         """The arming date persists between tests; start each one clean."""
         ingress_mod._nightly_armed_for = None
+        ingress_mod._nightly_shifted_to = None
         yield
         ingress_mod._nightly_armed_for = None
+        ingress_mod._nightly_shifted_to = None
 
     @pytest.fixture
     def runs(self, ingress_mod: ModuleType, world):
@@ -1050,6 +1052,31 @@ class TestNightlyUpdate:
             assert self._tick(ingress_mod, "2026-11-18T03:00", "2026-11-18T03:01")
 
         assert len(runs) == 1
+
+    def test_retries_after_the_skipped_hour_when_storage_was_unreachable(self, ingress_mod, runs, monkeypatch, caplog):
+        import requests
+
+        def refuse(url, timeout=None):
+            raise requests.ConnectionError("no route")
+
+        monkeypatch.setattr(requests, "get", refuse)
+        with self._opts(ingress_mod, update_hour=3), \
+             caplog.at_level(logging.INFO, logger="ingress_server"):
+            assert self._tick(ingress_mod, "2026-03-29T02:59", "2026-03-29T04:00") is None
+        # Storage is back on the next minute.
+        monkeypatch.setattr(requests, "get", lambda url, timeout=None: mock.Mock(ok=True))
+        with self._opts(ingress_mod, update_hour=3):
+            assert self._tick(ingress_mod, "2026-03-29T04:00", "2026-03-29T04:01")
+
+        assert len(runs) == 1
+
+    def test_not_right_after_start_in_the_hour_after_a_skipped_hour(self, ingress_mod, runs):
+        """The process starts at 04:30, an hour the clock skipped, so the first
+        tick inside it does not count."""
+        with self._opts(ingress_mod, update_hour=3):
+            assert self._tick(ingress_mod, "2026-03-29T04:30", "2026-03-29T04:31") is None
+
+        assert runs == []
 
     def test_retries_later_in_the_hour_when_the_lock_was_held(self, ingress_mod, runs):
         assert ingress_mod._op_lock.acquire(blocking=False)

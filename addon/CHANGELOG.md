@@ -1,3 +1,7 @@
+## 2.8.9
+- When SearXNG answers "Unknown product (EAN)" for one barcode of a product, Update tries its other barcodes for a real name before settling for the placeholder
+- On the night the clocks go forward, a nightly Update whose first try fails (Storage unreachable, another operation running) is retried later in the hour that replaces the skipped one
+
 ## 2.8.8
 - A `storage_url` ending in `/` works: the health check asked for `//api/health`, got 404, and the nightly Update gave up as "Storage is unreachable"
 - Products queued by Storage's Grocy import with no amount are not put in stock: each one got the default 1

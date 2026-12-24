@@ -150,3 +150,43 @@ class TestResolveEans:
 
         assert (product.name, product.ean) == ("Maito 1l", self.NEW)
         assert matched == self.NEW
+
+    def test_searxng_unknown_product_loses_to_a_real_name_on_another_code(self, world):
+        """SearXNG only confirmed that the barcode exists, so another code of
+        the same product with a real name is worth trying first."""
+        world.searxng[self.OLD] = SearXNGProduct(
+            name=f"Unknown product ({self.OLD})", ean=self.OLD
+        )
+        world.searxng[self.NEW] = SearXNGProduct(name="Oikea nimi", ean=self.NEW)
+
+        product, matched = resolve_eans(
+            [self.OLD, self.NEW], _scrapers("K532"), searxng_url=SEARXNG
+        )
+
+        assert (product.name, product.ean) == ("Oikea nimi", self.NEW)
+        assert matched == self.NEW
+
+    def test_searxng_unknown_product_is_returned_when_no_code_has_a_real_name(self, world):
+        world.searxng[self.OLD] = SearXNGProduct(
+            name=f"Unknown product ({self.OLD})", ean=self.OLD
+        )
+
+        product, matched = resolve_eans(
+            [self.OLD, self.NEW], _scrapers("K532"), searxng_url=SEARXNG
+        )
+
+        assert (product.name, product.ean) == (
+            f"Unknown product ({self.OLD})",
+            self.OLD,
+        )
+
+    def test_searxng_real_name_on_the_first_code_stops_the_search(self, world):
+        world.searxng[self.OLD] = SearXNGProduct(name="Oikea nimi", ean=self.OLD)
+        world.searxng[self.NEW] = SearXNGProduct(name="Toinen nimi", ean=self.NEW)
+
+        product, matched = resolve_eans(
+            [self.OLD, self.NEW], _scrapers("K532"), searxng_url=SEARXNG
+        )
+
+        assert (product.name, product.ean) == ("Oikea nimi", self.OLD)
+        assert ("searxng", self.NEW) not in world.asked
