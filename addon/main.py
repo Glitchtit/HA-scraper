@@ -20,6 +20,7 @@ from scraper.storage_client import (
     StorageAPIError,
     StorageClient,
     create_in_storage,
+    storage_unreachable,
     upload_image,
     write_availability,
 )
@@ -646,7 +647,20 @@ def _update_products(args: argparse.Namespace) -> int:
                 for entry in avail_entries:
                     if entry.get("price") is not None:
                         entry["price"] = round(entry["price"] / ean_pack[avail_ean], 4)
-            write_availability(storage, pid, avail_entries)
+            if write_availability(storage, pid, avail_entries):
+                # Storage is unreachable: count this product once and move on.
+                errors += 1
+                storage_failures += 1
+                if storage_failures >= _STORAGE_FAILURE_LIMIT:
+                    logger.error(
+                        "Storage stopped answering; Update stopped after %d product(s).",
+                        handled,
+                    )
+                    break
+                continue
+            elif avail_entries:
+                # Storage answered (4xx or success): not in a row any more.
+                storage_failures = 0
 
         if found is None:
             # Nothing to price: stamp it anyway, so unfound products rotate
@@ -711,6 +725,11 @@ def _update_products(args: argparse.Namespace) -> int:
             except StorageAPIError as exc:
                 logger.error("  Failed to update product %d ('%s'): %s", pid, current_name, exc)
                 errors += 1
+                if not storage_unreachable(exc):
+                    # Storage answered (4xx, e.g. a deleted product): the run
+                    # is fine, only this product is not updatable.
+                    storage_failures = 0
+                    continue
                 storage_failures += 1
                 if storage_failures >= _STORAGE_FAILURE_LIMIT:
                     logger.error(
