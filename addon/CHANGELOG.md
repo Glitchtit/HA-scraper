@@ -1,3 +1,7 @@
+## 2.8.11
+- When Storage is down during the nightly Update, the run also stops after 3 failed saves in a row on a night when no product changed, instead of still asking K-Ruoka about every product
+- Scanning a product's second (or later) barcode finds it at K-Ruoka, which lists some products under several barcodes; it said "Product not found" or fell back to S-kaupat
+
 ## 2.8.10
 - A barcode scanned while Storage briefly fails (a restart, a timeout, a 5xx) stays queued and is retried on the next run, instead of being marked failed for good
 - When Storage stops answering during the nightly Update, the run stops after 3 failed saves in a row instead of still asking K-Ruoka and S-kaupat about every remaining product

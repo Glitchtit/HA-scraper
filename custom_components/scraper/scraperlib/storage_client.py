@@ -60,6 +60,11 @@ class StorageAPIError(Exception):
         self.status = status
 
 
+def storage_unreachable(exc: StorageAPIError) -> bool:
+    """Whether *exc* means Storage did not answer at all (no status, or 5xx)."""
+    return exc.status is None or exc.status >= 500
+
+
 # ------------------------------------------------------------------
 # Client
 # ------------------------------------------------------------------
@@ -434,14 +439,15 @@ def create_in_storage(
 
 def write_availability(
     storage: StorageClient, product_id: int, entries: list[dict]
-) -> None:
+) -> bool:
     """Upsert per-store availability *entries* for a product.
 
     Best-effort: Storage errors are logged, never raised. No-op if *entries*
-    is empty.
+    is empty.  Returns True only when the write failed because Storage is
+    unreachable (connection error or 5xx), False otherwise.
     """
     if not entries:
-        return
+        return False
     try:
         storage.set_product_availability(product_id, entries)
         logger.info(
@@ -453,6 +459,8 @@ def write_availability(
         logger.warning(
             "Failed to write availability for product %d: %s", product_id, exc
         )
+        return storage_unreachable(exc)
+    return False
 
 
 _MIME_TO_EXT = {

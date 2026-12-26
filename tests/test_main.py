@@ -1227,6 +1227,35 @@ class TestAvailabilitySweep:
         write_availability(storage, 1, _collect_availability("123", []))
         storage.set_product_availability.assert_not_called()
 
+    def test_returns_true_only_when_storage_is_unreachable(self):
+        from unittest.mock import MagicMock
+        from scraper.scraper import StoreAvailability
+        from scraper.storage_client import StorageAPIError, write_availability
+
+        scraper = MagicMock()
+        scraper.check_store_availability.return_value = [
+            StoreAvailability(store_id="N110", available=True),
+        ]
+        entries = _collect_availability("123", [scraper])
+
+        storage = MagicMock()
+        storage.set_product_availability.side_effect = StorageAPIError("x")
+        assert write_availability(storage, 1, entries) is True
+
+        storage = MagicMock()
+        storage.set_product_availability.side_effect = StorageAPIError("503", status=503)
+        assert write_availability(storage, 1, entries) is True
+
+        storage = MagicMock()
+        storage.set_product_availability.side_effect = StorageAPIError("404", status=404)
+        assert write_availability(storage, 1, entries) is False
+
+        storage = MagicMock()
+        assert write_availability(storage, 1, entries) is False
+
+        storage = MagicMock()
+        assert write_availability(storage, 1, []) is False
+
     def test_scraper_exception_skipped_storage_error_swallowed(self):
         from unittest.mock import MagicMock
         from scraper.scraper import StoreAvailability
@@ -1658,9 +1687,60 @@ class TestKRuokaUnreachable:
                                         upload_images=True, searxng_url=""))
 
         assert rc == 1
-        assert len(world.storage.called("update_product")) == 3
+        # The availability write is the first Storage call for a product, so
+        # with Storage down it is the one that counts and stops the run:
+        # update_product is never reached.
+        assert len(world.storage.called("set_product_availability")) == 3
         assert len(world.kruoka.asked("graphql")) <= 3
         assert len(world.kruoka.asked("krapi-search")) <= 3
+
+    def test_update_stops_when_storage_is_down_and_nothing_changed(self, world, monkeypatch):
+        """A normal night: nothing to update, so only the availability write
+        shows that Storage is down – it must still stop the run."""
+        from main import _update_products
+
+        monkeypatch.setenv("FLARESOLVERR_URL", "http://fs:8191")
+        cat = {}
+        for i in range(20):
+            ean = f"64104050{i:05d}"
+            cat[ean] = f"Tuote {i}"
+            world.storage.add_product(f"Tuote {i}", barcode=ean)
+        world.kruoka.catalogue = {"K532": cat}
+        down = StorageAPIError("Failed to update product: Connection refused")
+        for m in ("update_product", "set_product_availability", "upload_product_image",
+                  "get_product_by_barcode", "upsert_store"):
+            world.storage.failing[m] = down
+
+        rc = _update_products(Namespace(store="K532", storage_url="http://storage",
+                                        upload_images=True, searxng_url=""))
+
+        assert rc == 1
+        assert len(world.storage.called("set_product_availability")) == 3
+        assert len(world.kruoka.asked("graphql")) <= 3
+
+    def test_update_is_not_stopped_by_storage_answering_4xx(self, world, monkeypatch):
+        """Storage answered (404: product deleted mid-run): every product is
+        still tried."""
+        from main import _update_products
+
+        monkeypatch.setenv("FLARESOLVERR_URL", "http://fs:8191")
+        cat = {}
+        for i in range(6):
+            ean = f"64104050{i:05d}"
+            cat[ean] = f"Tuote {i}"
+            world.storage.add_product(f"Unknown product ({ean})", barcode=ean)
+        world.kruoka.catalogue = {"K532": cat}
+        world.storage.failing["update_product"] = StorageAPIError(
+            "Failed to update product: 404 Not Found", status=404,
+        )
+
+        rc = _update_products(Namespace(store="K532", storage_url="http://storage",
+                                        upload_images=True, searxng_url=""))
+
+        assert rc == 1
+        assert len(world.storage.called("update_product")) == 6
+        assert len(world.kruoka.asked("graphql")) == 6
+        assert len(world.kruoka.asked("krapi-search")) == 6
 
     def test_update_continues_when_the_write_failures_are_not_in_a_row(
         self, world, monkeypatch,

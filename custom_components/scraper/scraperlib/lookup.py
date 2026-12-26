@@ -37,7 +37,9 @@ def _resolve_ean_kruoka(
         failed_before = scraper.failed_requests
         try:
             for product in scraper.search(ean, max_products=10):
-                if product.ean == target:
+                if product.ean == target or target in {
+                    _normalize_ean(str(e)) for e in (product.extra or {}).get("eans") or []
+                }:
                     return replace(product, ean=ean)
         except Exception as exc:
             logger.warning(
