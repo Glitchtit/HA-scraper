@@ -746,6 +746,7 @@ _HTML = """\
   // ── State ─────────────────────────────────────────────────────────────────
   var searching = false;
   var running   = false;
+  var adding    = false;
   var verbose   = false;
 
   // ── DOM refs ──────────────────────────────────────────────────────────────
@@ -931,7 +932,7 @@ _HTML = """\
 
   // ── Add products ───────────────────────────────────────────────────────────
   function doAddProducts() {
-    if (running) return;
+    if (adding) return;
     var boxes = getCheckboxes();
     var selected = [];
     for (var i = 0; i < boxes.length; i++) {
@@ -941,9 +942,8 @@ _HTML = """\
     }
     if (!selected.length) return;
 
-    running = true;
+    adding = true;
     addProductsBtn.disabled = true;
-    actionBtns.forEach(function (b) { b.disabled = true; });
     addStatus.innerHTML = '<span class="loader"></span>Adding ' + selected.length + ' product(s) \\u2026';
 
     api("POST", "api/add_products", { products: selected })
@@ -961,9 +961,8 @@ _HTML = """\
         addStatus.innerHTML = '<span class="error">Error: ' + esc(err) + "</span>";
       })
       .finally(function () {
-        running = false;
+        adding = false;
         addProductsBtn.disabled = false;
-        actionBtns.forEach(function (b) { b.disabled = false; });
       });
   }
 
