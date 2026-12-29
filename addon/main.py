@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 def _parse_store_ids(raw: str) -> list[str]:
     """Split a comma-separated store-ID string into a list of non-empty IDs."""
-    return [s.strip() for s in raw.split(",") if s.strip()]
+    return [s.strip().upper() for s in raw.split(",") if s.strip()]
 
 
 def _make_price_scrapers(store_ids: list[str]) -> list[KRuokaScraper]:

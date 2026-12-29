@@ -542,7 +542,7 @@ class KRuokaScraper:
     ) -> None:
         # store_id may be a single id ("N110") or a comma-separated list
         # ("N110,K532,..."). search() tries each store in order with fallback.
-        self.store_ids = [s.strip() for s in str(store_id).split(",") if s.strip()] or [str(store_id)]
+        self.store_ids = [s.strip().upper() for s in str(store_id).split(",") if s.strip()] or [str(store_id)]
         self.store_id = self.store_ids[0]
         self.request_delay = request_delay
         self._use_graphql = use_graphql

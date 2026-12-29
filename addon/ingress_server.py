@@ -432,7 +432,7 @@ def _handle_add_products(body: dict[str, Any]) -> dict[str, Any]:
     storage = StorageClient(base_url=storage_url)
     upload_images = opts.get("upload_images", True)
     # Price lookups use the kr-api backend; an empty list without FlareSolverr.
-    store_ids = [s.strip() for s in str(opts.get("store_id", "")).split(",") if s.strip()]
+    store_ids = [s.strip().upper() for s in str(opts.get("store_id", "")).split(",") if s.strip()]
     price_scrapers = _main._make_price_scrapers(store_ids)
 
     # Per-store availability is swept for products added here too, same as

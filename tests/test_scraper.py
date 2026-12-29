@@ -739,6 +739,11 @@ class TestMultiStoreSearch:
         assert sc.store_ids == ["N110", "K532", "L512"]
         assert sc.store_id == "N110"
 
+    def test_store_ids_are_upper_cased(self):
+        """The K-Ruoka API answers INTERNAL_SERVER_ERROR for a lower-case id."""
+        sc = KRuokaScraper(store_id="k532, n110", session=requests.Session())
+        assert sc.store_ids == ["K532", "N110"]
+
     def test_search_single_store_unchanged(self):
         """store_id='N110' gives store_ids=['N110'] and single-store behaviour."""
         sc = KRuokaScraper(store_id="N110", session=requests.Session())
