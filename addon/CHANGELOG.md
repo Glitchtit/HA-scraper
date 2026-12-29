@@ -1,3 +1,7 @@
+## 2.8.12
+- Add products works while an Update is running: clicking Add did nothing until the Update finished
+- A K-Ruoka store id typed in lower case (`k532`) works: every lookup failed as "K-Ruoka did not answer", as if K-Ruoka were down
+
 ## 2.8.11
 - When Storage is down during the nightly Update, the run also stops after 3 failed saves in a row on a night when no product changed, instead of still asking K-Ruoka about every product
 - Scanning a product's second (or later) barcode finds it at K-Ruoka, which lists some products under several barcodes; it said "Product not found" or fell back to S-kaupat

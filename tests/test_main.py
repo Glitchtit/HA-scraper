@@ -359,6 +359,9 @@ class TestParseStoreIds:
     def test_only_commas(self):
         assert _parse_store_ids(",,,") == []
 
+    def test_upper_cases_store_ids(self):
+        assert _parse_store_ids(" k532,n110 ") == ["K532", "N110"]
+
 
 # ---------------------------------------------------------------------------
 # Multi-store fallback – _run_scraper

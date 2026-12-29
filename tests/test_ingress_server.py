@@ -856,6 +856,21 @@ class TestHTMLContent:
     def test_has_add_status(self, ingress_mod: ModuleType) -> None:
         assert 'id="add-status"' in ingress_mod._HTML
 
+    def test_do_add_products_uses_its_own_busy_flag(self, ingress_mod: ModuleType) -> None:
+        # Add products must have its own flag: while it shared `running` with
+        # runAction, clicking Add during an Update silently did nothing.
+        html = ingress_mod._HTML
+        start = html.index("function doAddProducts")
+        end = len(html)
+        for marker in ("  function ", "// ── Action runner"):
+            idx = html.find(marker, start + 1)
+            if idx != -1:
+                end = min(end, idx)
+        body = html[start:end]
+        assert "if (adding) return" in body
+        assert "if (running) return" not in body
+        assert "actionBtns" not in body
+
 
 # ---------------------------------------------------------------------------
 # Nightly Update

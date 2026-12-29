@@ -432,7 +432,7 @@ def _handle_add_products(body: dict[str, Any]) -> dict[str, Any]:
     storage = StorageClient(base_url=storage_url)
     upload_images = opts.get("upload_images", True)
     # Price lookups use the kr-api backend; an empty list without FlareSolverr.
-    store_ids = [s.strip() for s in str(opts.get("store_id", "")).split(",") if s.strip()]
+    store_ids = [s.strip().upper() for s in str(opts.get("store_id", "")).split(",") if s.strip()]
     price_scrapers = _main._make_price_scrapers(store_ids)
 
     # Per-store availability is swept for products added here too, same as
@@ -746,6 +746,7 @@ _HTML = """\
   // ── State ─────────────────────────────────────────────────────────────────
   var searching = false;
   var running   = false;
+  var adding    = false;
   var verbose   = false;
 
   // ── DOM refs ──────────────────────────────────────────────────────────────
@@ -931,7 +932,7 @@ _HTML = """\
 
   // ── Add products ───────────────────────────────────────────────────────────
   function doAddProducts() {
-    if (running) return;
+    if (adding) return;
     var boxes = getCheckboxes();
     var selected = [];
     for (var i = 0; i < boxes.length; i++) {
@@ -941,9 +942,8 @@ _HTML = """\
     }
     if (!selected.length) return;
 
-    running = true;
+    adding = true;
     addProductsBtn.disabled = true;
-    actionBtns.forEach(function (b) { b.disabled = true; });
     addStatus.innerHTML = '<span class="loader"></span>Adding ' + selected.length + ' product(s) \\u2026';
 
     api("POST", "api/add_products", { products: selected })
@@ -961,9 +961,8 @@ _HTML = """\
         addStatus.innerHTML = '<span class="error">Error: ' + esc(err) + "</span>";
       })
       .finally(function () {
-        running = false;
+        adding = false;
         addProductsBtn.disabled = false;
-        actionBtns.forEach(function (b) { b.disabled = false; });
       });
   }
 
