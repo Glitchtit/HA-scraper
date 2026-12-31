@@ -109,6 +109,31 @@ class TestGetProductByBarcode:
         with pytest.raises(StorageAPIError):
             client.get_product_by_barcode("123")
 
+    def test_html_body_raises_storage_error(self):
+        """A 200 with a non-JSON body is a StorageAPIError, not a ValueError."""
+        client, session = _make_client()
+        resp = _mock_response(status_code=200)
+        resp.json.side_effect = requests.exceptions.JSONDecodeError(
+            "Expecting value", "<html>", 0
+        )
+        session.get.return_value = resp
+        with pytest.raises(StorageAPIError) as excinfo:
+            client.get_product_by_barcode("123")
+        assert excinfo.value.status == 200
+
+
+class TestGetBarcodeQueue:
+    def test_html_body_raises_storage_error(self):
+        client, session = _make_client()
+        resp = _mock_response(status_code=200)
+        resp.json.side_effect = requests.exceptions.JSONDecodeError(
+            "Expecting value", "<html>", 0
+        )
+        session.get.return_value = resp
+        with pytest.raises(StorageAPIError) as excinfo:
+            client.get_barcode_queue()
+        assert excinfo.value.status == 200
+
 
 # ---------------------------------------------------------------------------
 # StorageClient.create_product
