@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 
-from scraper.storage_client import StorageAPIError, StorageClient
+from scraper.storage_client import StorageAPIError, StorageClient, upload_image
 
 
 # ---------------------------------------------------------------------------
@@ -466,3 +466,41 @@ class TestSetProductAvailability:
         session.put.side_effect = requests.ConnectionError("down")
         with pytest.raises(StorageAPIError):
             client.set_product_availability(42, [{"store_id": "N110", "available": True}])
+
+
+# ---------------------------------------------------------------------------
+# upload_image
+# ---------------------------------------------------------------------------
+
+class TestUploadImage:
+    @staticmethod
+    def _fake_response(content_type):
+        resp = MagicMock()
+        resp.headers = {"Content-Type": content_type}
+        resp.content = b"image bytes"
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    def test_html_response_is_not_saved(self, monkeypatch):
+        """A web page must not end up as the product picture."""
+        monkeypatch.setattr(
+            "scraper.storage_client.requests.get",
+            lambda url, timeout: self._fake_response("text/html; charset=utf-8"),
+        )
+        storage = MagicMock()
+        upload_image(storage, 42, "https://store.example/tuote/1", "6410405060457")
+
+        storage.upload_product_image.assert_not_called()
+
+    def test_image_response_is_uploaded(self, monkeypatch):
+        monkeypatch.setattr(
+            "scraper.storage_client.requests.get",
+            lambda url, timeout: self._fake_response("image/jpeg"),
+        )
+        storage = MagicMock()
+        upload_image(storage, 42, "https://store.example/img.jpg", "6410405060457")
+
+        storage.upload_product_image.assert_called_once()
+        args = storage.upload_product_image.call_args
+        assert args[0][1] == "6410405060457.jpg"
+        assert args.kwargs["content_type"] == "image/jpeg"

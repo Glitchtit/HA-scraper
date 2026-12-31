@@ -494,6 +494,10 @@ def upload_image(
         return
 
     content_type = resp.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
+    if not content_type.startswith("image/"):
+        logger.warning("Not an image (%s), not saved: %s", content_type, image_url)
+        return
+
     filename = f"{stem}{_image_extension(content_type, image_url)}"
     try:
         storage.upload_product_image(
