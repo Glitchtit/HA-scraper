@@ -48,6 +48,16 @@ def _response_error_detail(response: requests.Response | None) -> str:
     return ""
 
 
+def _json(resp: requests.Response, action: str):
+    """Return resp's JSON body; a non-JSON body is a StorageAPIError."""
+    try:
+        return resp.json()
+    except ValueError as exc:
+        raise StorageAPIError(
+            f"Failed to {action}: Storage sent no JSON", status=resp.status_code
+        ) from exc
+
+
 # ------------------------------------------------------------------
 # Exception
 # ------------------------------------------------------------------
@@ -123,7 +133,7 @@ class StorageClient:
             "get", f"/api/products/by-barcode/{barcode}",
             f"look up barcode {barcode}", missing_ok=True,
         )
-        return resp.json() if resp is not None else None
+        return _json(resp, f"look up barcode {barcode}") if resp is not None else None
 
     def create_product(
         self,
@@ -190,7 +200,7 @@ class StorageClient:
             "get", "/api/products", "fetch products",
             params={"active_only": str(active_only).lower()},
         )
-        return resp.json() or []
+        return _json(resp, "fetch products") or []
 
     # ------------------------------------------------------------------
     # Barcodes
@@ -217,7 +227,10 @@ class StorageClient:
 
     def get_all_barcodes(self) -> list[dict]:
         """Return all barcode entries."""
-        return self._request("get", "/api/barcodes", "fetch barcodes").json() or []
+        return _json(
+            self._request("get", "/api/barcodes", "fetch barcodes"),
+            "fetch barcodes",
+        ) or []
 
     # ------------------------------------------------------------------
     # Stores / per-store availability
@@ -250,9 +263,12 @@ class StorageClient:
 
     def get_barcode_queue(self, status: str = "pending") -> list[dict]:
         """Return barcode-queue items filtered by *status*."""
-        return self._request(
-            "get", f"/api/barcode-queue?status={status}", "fetch barcode queue"
-        ).json()
+        return _json(
+            self._request(
+                "get", f"/api/barcode-queue?status={status}", "fetch barcode queue"
+            ),
+            "fetch barcode queue",
+        )
 
     def update_barcode_queue_item(
         self,
@@ -328,7 +344,10 @@ class StorageClient:
 
     def get_quantity_units(self) -> list[dict]:
         """Return all quantity units."""
-        return self._request("get", "/api/units", "fetch quantity units").json() or []
+        return _json(
+            self._request("get", "/api/units", "fetch quantity units"),
+            "fetch quantity units",
+        ) or []
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -494,6 +513,10 @@ def upload_image(
         return
 
     content_type = resp.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
+    if not content_type.startswith("image/"):
+        logger.warning("Not an image (%s), not saved: %s", content_type, image_url)
+        return
+
     filename = f"{stem}{_image_extension(content_type, image_url)}"
     try:
         storage.upload_product_image(

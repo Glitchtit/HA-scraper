@@ -224,6 +224,30 @@ class TestHandleSearch:
         assert result["success"] is True
         assert [p["ean"] for p in result["products"]] == ["6410405082657"]
 
+    def test_search_during_kruoka_outage_is_not_success(
+        self, ingress_mod: ModuleType, world
+    ) -> None:
+        """An outage is not "No products found": the search reports an error."""
+        world.kruoka.catalogue = {"K532": {"6410405060457": "Sprite 0,33 l"}}
+        world.kruoka.down = True
+        with mock.patch.object(
+            ingress_mod, "_read_options", return_value={"store_id": "K532"}
+        ):
+            result = ingress_mod._handle_search({"query": "sprite"})
+        assert result["success"] is False
+        assert result["error"] == "K-Ruoka did not answer, try again"
+
+    def test_search_without_hits_is_still_success(
+        self, ingress_mod: ModuleType, world
+    ) -> None:
+        """K-Ruoka answers and has no match: that really is no products."""
+        world.kruoka.catalogue = {"K532": {"6410405060457": "Sprite 0,33 l"}}
+        with mock.patch.object(
+            ingress_mod, "_read_options", return_value={"store_id": "K532"}
+        ):
+            result = ingress_mod._handle_search({"query": "kaffekanna"})
+        assert result == {"success": True, "products": []}
+
     def test_search_exception(self, ingress_mod: ModuleType) -> None:
         with mock.patch.object(ingress_mod, "_read_options", return_value={}):
             with mock.patch(

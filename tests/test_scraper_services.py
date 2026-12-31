@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 from scraper.scraper import Product
 
 # ---------------------------------------------------------------------------
@@ -101,3 +103,37 @@ class TestShapeSearchResults:
 
     def test_empty_input_returns_empty_list(self):
         assert services.shape_search_results([]) == []
+
+
+class TestSearchSync:
+    def test_during_kruoka_outage_is_not_empty_success(self, world, monkeypatch):
+        """An outage raises instead of returning [] ("product does not exist").
+
+        ``services.py`` imports the vendored ``scraperlib`` copy, so the
+        ``world`` fixture's fake session has to be patched into *that* module
+        (``scraperlib.scraper``), not the add-on's ``scraper.scraper``.
+        """
+        importlib.import_module(f"{_PKG_NAME}.scraperlib.scraper")
+        scraperlib_scraper = sys.modules[f"{_PKG_NAME}.scraperlib.scraper"]
+
+        world.kruoka.catalogue = {"K532": {"6410405060457": "Sprite 0,33 l"}}
+        world.kruoka.down = True
+        monkeypatch.setattr(
+            scraperlib_scraper, "_make_graphql_session", lambda: world.kruoka
+        )
+
+        with pytest.raises(services.HomeAssistantError) as err:
+            services._search_sync("K532", "sprite", 50)
+        assert str(err.value) == "K-Ruoka did not answer, try again"
+
+    def test_without_hits_is_still_an_empty_list(self, world, monkeypatch):
+        """K-Ruoka answers and has no match: that really is no products."""
+        importlib.import_module(f"{_PKG_NAME}.scraperlib.scraper")
+        scraperlib_scraper = sys.modules[f"{_PKG_NAME}.scraperlib.scraper"]
+
+        world.kruoka.catalogue = {"K532": {"6410405060457": "Sprite 0,33 l"}}
+        monkeypatch.setattr(
+            scraperlib_scraper, "_make_graphql_session", lambda: world.kruoka
+        )
+
+        assert services._search_sync("K532", "kaffekanna", 50) == []
