@@ -352,6 +352,9 @@ def _handle_search(body: dict[str, Any]) -> dict[str, Any]:
                     "image_url": getattr(product, "image_url", "") or "",
                 }
             )
+        if not products and scraper.failed_requests > 0:
+            # K-Ruoka never answered, so "no products" is not a real result.
+            return {"success": False, "error": "K-Ruoka did not answer, try again"}
         return {"success": True, "products": products}
     except Exception as exc:
         logger.exception("Product search failed")
