@@ -1,3 +1,8 @@
+## 2.8.13
+- A product search during a K-Ruoka outage says "K-Ruoka did not answer, try again" instead of "No products found", so Storage does not use up its search attempts on the outage
+- A product page given as the image URL is no longer saved as the product's picture: only an image is uploaded
+- When Storage answers with a web page instead of data (for example a proxy error page), the nightly Update reports a Storage error instead of crashing
+
 ## 2.8.12
 - Add products works while an Update is running: clicking Add did nothing until the Update finished
 - A K-Ruoka store id typed in lower case (`k532`) works: every lookup failed as "K-Ruoka did not answer", as if K-Ruoka were down
