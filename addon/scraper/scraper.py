@@ -549,6 +549,9 @@ class KRuokaScraper:
         # Requests that got no answer (error, rate limit, breaker open):
         # lets a caller tell "no result" from "no answer".
         self.failed_requests = 0
+        # Stores whose search got no answer in the last search(): named in the
+        # error so a wrong store id is recognisable.
+        self.unanswered_stores: list[str] = []
         # The last GraphQL answer, by its variables: an availability check
         # right after a lookup of the same barcode reuses it (searches
         # always ask).
@@ -574,13 +577,19 @@ class KRuokaScraper:
         so the first store usually answers.
         """
         original = self.store_id
+        self.unanswered_stores = []
         try:
             for store_id in self.store_ids:
                 self.store_id = store_id
                 found = False
+                before = self.failed_requests
                 for product in self._search_one_store(query, max_products):
                     found = True
                     yield product
+                if not found and self.failed_requests > before:
+                    # This store never answered, so "no products" is not its
+                    # answer: name it.
+                    self.unanswered_stores.append(store_id)
                 if found:
                     return
         finally:

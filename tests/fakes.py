@@ -147,8 +147,9 @@ class FakeKRuoka:
     ``catalogue`` maps a store id to ``{ean: name}``. ``prices`` maps an EAN
     to its kr-api price, ``store_names`` a store id to its kr-api name.
     ``down`` makes GraphQL unreachable; ``krapi_status`` is the HTTP status
-    kr-api answers with. Every request is logged as
-    ``(api, store_id, query)``.
+    kr-api answers with; ``broken_stores`` are store ids GraphQL answers with
+    HTTP 200 and GraphQL ``errors`` (an unknown store).  Every request is
+    logged as ``(api, store_id, query)``.
     """
 
     def __init__(self, catalogue=None, prices=None, store_names=None) -> None:
@@ -156,6 +157,7 @@ class FakeKRuoka:
         self.prices: dict[str, float] = prices or {}
         self.store_names: dict[str, str] = store_names or {}
         self.down = False
+        self.broken_stores: set[str] = set()
         self.krapi_status = 200
         self.requests: list[tuple[str, str, str]] = []
         self.headers: dict = {}
@@ -177,6 +179,10 @@ class FakeKRuoka:
             self.requests.append(("graphql", store_id, query))
             if self.down:
                 raise requests.ConnectionError("k-ruoka.fi unreachable")
+            if store_id in self.broken_stores:
+                return _Response(200, {"errors": [{"message": "Internal server error",
+                                                   "extensions": {"code": "INTERNAL_SERVER_ERROR"}}],
+                                       "data": None})
             hits = self._hits(store_id, query) if not variables["offset"] else []
             return _Response(200, {"data": {"productAndAssortmentSearchV2": {
                 "results": [

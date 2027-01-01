@@ -124,7 +124,22 @@ class TestSearchSync:
 
         with pytest.raises(services.HomeAssistantError) as err:
             services._search_sync("K532", "sprite", 50)
-        assert str(err.value) == "K-Ruoka did not answer, try again"
+        assert str(err.value) == "K-Ruoka did not answer (store K532); check the store ID or try again"
+
+    def test_unanswered_store_is_named(self, world, monkeypatch):
+        """The error names the store that never answered, so a wrong store id
+        is recognisable."""
+        importlib.import_module(f"{_PKG_NAME}.scraperlib.scraper")
+        scraperlib_scraper = sys.modules[f"{_PKG_NAME}.scraperlib.scraper"]
+
+        world.kruoka.broken_stores = {"K9999"}
+        monkeypatch.setattr(
+            scraperlib_scraper, "_make_graphql_session", lambda: world.kruoka
+        )
+
+        with pytest.raises(services.HomeAssistantError) as err:
+            services._search_sync("K9999", "sprite", 50)
+        assert "K9999" in str(err.value)
 
     def test_without_hits_is_still_an_empty_list(self, world, monkeypatch):
         """K-Ruoka answers and has no match: that really is no products."""

@@ -235,7 +235,33 @@ class TestHandleSearch:
         ):
             result = ingress_mod._handle_search({"query": "sprite"})
         assert result["success"] is False
-        assert result["error"] == "K-Ruoka did not answer, try again"
+        assert result["error"] == "K-Ruoka did not answer (store K532); check the store ID or try again"
+
+    def test_search_names_an_unanswered_store(
+        self, ingress_mod: ModuleType, world
+    ) -> None:
+        """A wrong store id is recognisable: the error names the store."""
+        world.kruoka.broken_stores = {"K9999"}
+        with mock.patch.object(
+            ingress_mod, "_read_options", return_value={"store_id": "K9999"}
+        ):
+            result = ingress_mod._handle_search({"query": "sprite"})
+        assert result["success"] is False
+        assert "K9999" in result["error"]
+
+    def test_search_names_only_the_unanswered_store(
+        self, ingress_mod: ModuleType, world
+    ) -> None:
+        """A store that answers with nothing is not blamed for the failure."""
+        world.kruoka.catalogue = {"K532": {"6410405060457": "Sprite 0,33 l"}}
+        world.kruoka.broken_stores = {"K9999"}
+        with mock.patch.object(
+            ingress_mod, "_read_options", return_value={"store_id": "K532,K9999"}
+        ):
+            result = ingress_mod._handle_search({"query": "kaffekanna"})
+        assert result["success"] is False
+        assert "K9999" in result["error"]
+        assert "K532" not in result["error"]
 
     def test_search_without_hits_is_still_success(
         self, ingress_mod: ModuleType, world

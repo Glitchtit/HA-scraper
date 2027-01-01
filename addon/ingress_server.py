@@ -354,7 +354,12 @@ def _handle_search(body: dict[str, Any]) -> dict[str, Any]:
             )
         if not products and scraper.failed_requests > 0:
             # K-Ruoka never answered, so "no products" is not a real result.
-            return {"success": False, "error": "K-Ruoka did not answer, try again"}
+            stores = ", ".join(scraper.unanswered_stores or scraper.store_ids)
+            return {
+                "success": False,
+                "error": f"K-Ruoka did not answer (store {stores}); "
+                "check the store ID or try again",
+            }
         return {"success": True, "products": products}
     except Exception as exc:
         logger.exception("Product search failed")
