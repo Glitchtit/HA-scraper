@@ -789,6 +789,8 @@ _HTML = """\
     return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function errText(e) { return e && e.message ? e.message : String(e); }
+
   function api(method, path, body) {
     var opts = { method: method, headers: {} };
     if (body !== undefined) {
@@ -883,7 +885,7 @@ _HTML = """\
         renderResults(products);
       })
       .catch(function (err) {
-        searchStat.innerHTML = '<span class="error">Error: ' + esc(err) + "</span>";
+        searchStat.innerHTML = '<span class="error">Error: ' + esc(errText(err)) + "</span>";
       })
       .finally(function () {
         searching = false;
@@ -966,7 +968,7 @@ _HTML = """\
         }
       })
       .catch(function (err) {
-        addStatus.innerHTML = '<span class="error">Error: ' + esc(err) + "</span>";
+        addStatus.innerHTML = '<span class="error">Error: ' + esc(errText(err)) + "</span>";
       })
       .finally(function () {
         adding = false;
@@ -1005,9 +1007,9 @@ _HTML = """\
         }
       })
       .catch(function (err) {
-        appendLogs(label, [{ level: "ERROR", message: String(err) }]);
+        appendLogs(label, [{ level: "ERROR", message: errText(err) }]);
         actionStat.innerHTML = '<span class="error">Error running ' +
-          esc(label) + ": " + esc(err) + "</span>";
+          esc(label) + ": " + esc(errText(err)) + "</span>";
       })
       .finally(function () {
         running = false;

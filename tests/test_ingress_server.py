@@ -879,6 +879,12 @@ class TestHTMLContent:
         assert """.replace(/"/g, "&quot;")""" in body
         assert """.replace(/'/g, "&#39;")""" in body
 
+    def test_errors_shown_once_without_error_prefix(self, ingress_mod: ModuleType) -> None:
+        html = ingress_mod._HTML
+        assert "esc(err)" not in html
+        assert "String(err)" not in html
+        assert "function errText(" in html
+
     def test_run_action_shows_task_error(self, ingress_mod: ModuleType) -> None:
         # Discover/Update can end as {"success": False, "error": ...} with no
         # logs (Storage not found, handler exception); the page must show it.
