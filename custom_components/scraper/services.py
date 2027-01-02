@@ -105,7 +105,10 @@ def _search_sync(store_id: str, query: str, max_products: int):
     products = list(scraper.search(query, max_products=max_products))
     if not products and scraper.failed_requests > 0:
         # K-Ruoka never answered, so "no products" is not a real result.
-        raise HomeAssistantError("K-Ruoka did not answer, try again")
+        stores = ", ".join(scraper.unanswered_stores or scraper.store_ids)
+        raise HomeAssistantError(
+            f"K-Ruoka did not answer (store {stores}); check the store ID or try again"
+        )
     return shape_search_results(products)
 
 
