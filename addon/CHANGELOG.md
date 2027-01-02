@@ -1,3 +1,7 @@
+## 2.8.14
+- When K-Ruoka does not answer a product search, the error names the store it asked (`K-Ruoka did not answer (store K532); check the store ID or try again`), so a wrong store ID is recognisable
+- An error on the web page is shown once: a busy Update read "Error running Update: Error: Another operation is already running"
+
 ## 2.8.13
 - A product search during a K-Ruoka outage says "K-Ruoka did not answer, try again" instead of "No products found", so Storage does not use up its search attempts on the outage
 - A product page given as the image URL is no longer saved as the product's picture: only an image is uploaded
